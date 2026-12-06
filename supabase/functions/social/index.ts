@@ -6,6 +6,7 @@
 //   POST /sync-me                                (signed-in user; refresh their own accounts)
 //   POST /sync                                   (hourly job; refreshes every account)
 //   POST /upload-url      { name, type, size } -> { put, url, key }  (signed-in user; big videos go straight to Cloudflare R2)
+//   POST /transcribe      (body: 16 kHz WAV) -> { text }               (signed-in user; speech-to-text via Groq Whisper)
 //   POST /upload-delete   { keys }                                     (signed-in user; removes their own R2 files)
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { AwsClient } from "npm:aws4fetch@1.0.20";
@@ -394,6 +395,27 @@ Deno.serve(async (req) => {
       u.searchParams.set("X-Amz-Expires", "3600");
       const signed = await c.sign(new Request(u, { method: "PUT", headers: { "Content-Type": type } }), { aws: { signQuery: true } });
       return json({ put: signed.url, key, url: `${R2_PUBLIC}/${key}` });
+    }
+
+    if (path === "/transcribe" && req.method === "POST") {
+      const user = await userFrom(req);
+      if (!user) return json({ error: "Sign in again" }, 401);
+      const key = Deno.env.get("GROQ_API_KEY");
+      if (!key) return json({ error: "Transcription isn't set up yet", setup: true }, 500);
+      const audio = await req.arrayBuffer();
+      if (audio.byteLength < 1000) return json({ error: "No audio" }, 400);
+      if (audio.byteLength > 25 * 1024 * 1024) return json({ error: "Keep it under about 12 minutes" }, 400);
+      const fd = new FormData();
+      fd.append("file", new Blob([audio], { type: "audio/wav" }), "audio.wav");
+      fd.append("model", "whisper-large-v3");
+      fd.append("language", "en");
+      fd.append("response_format", "json");
+      fd.append("temperature", "0");
+      fd.append("prompt", "Kalshi, FOMO, prediction markets, Polymarket, odds.");
+      const r = await fetch("https://api.groq.com/openai/v1/audio/transcriptions", { method: "POST", headers: { Authorization: `Bearer ${key}` }, body: fd });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) return json({ error: r.status === 429 ? "Too many transcriptions right now. Try again in a minute." : "Transcription failed: " + (j?.error?.message ?? r.status) }, 502);
+      return json({ text: String(j.text ?? "").trim() });
     }
 
     if (path === "/upload-delete" && req.method === "POST") {
