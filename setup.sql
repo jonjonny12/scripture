@@ -274,3 +274,9 @@ select cron.schedule('scripture-sync', '7 * * * *', $job$
     headers := '{"Content-Type":"application/json","apikey":"sb_publishable_sDr6r76cxNRETiYbIh1GPw_Lv_kow2h"}'::jsonb,
     body := '{}'::jsonb)
 $job$);
+
+-- Server (Edge Function) access to all app tables
+grant usage on schema public to service_role;
+grant all on all tables in schema public to service_role;
+grant all on all sequences in schema public to service_role;
+alter default privileges in schema public grant all on tables to service_role;
