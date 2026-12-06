@@ -146,7 +146,10 @@ h2{font:800 17px Montserrat,sans-serif;margin:20px 0 10px}
 .sheet-bg{position:absolute;inset:0;background:#000a;z-index:40;display:none;align-items:flex-end}.sheet-bg.on{display:flex}
 .sheet{width:100%;max-height:92%;overflow-y:auto;background:var(--card);border-radius:24px 24px 0 0;padding:10px 18px calc(18px + var(--sb));animation:sh .22s ease both}
 @keyframes sh{from{transform:translateY(40px);opacity:0}}
-.grab{width:40px;height:5px;border-radius:9px;background:#444;margin:0 auto 12px}
+.shead{position:sticky;top:-10px;z-index:3;background:var(--card);margin:-10px -18px 6px;padding:10px 18px 4px;display:flex;align-items:center;justify-content:center;min-height:44px}
+.grab{width:40px;height:5px;border-radius:9px;background:#444;cursor:pointer}
+.sx{position:absolute;right:12px;top:8px;width:36px;height:36px;border-radius:50%;border:0;background:var(--card2);color:#fff;font-size:16px;cursor:pointer}
+.sx:focus-visible{outline:2px solid #fff}
 .sheet h2{margin:0 0 12px;font-size:20px}
 label,.lab{display:block;font-size:13px;color:var(--mute);margin:14px 0 6px}
 .f{width:100%;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:12px;font-size:16px;outline:0}
@@ -362,7 +365,9 @@ function scriptView(s){
 
 /* ---------- Sheets ---------- */
 const bg=$('#sheetBg'),sh=$('#sheet');let urls=[];
-function openSheet(html){sh.innerHTML='<div class="grab"></div>'+html;bg.classList.add('on')}
+function openSheet(html){sh.innerHTML='<div class="shead"><div class="grab" data-close></div><button class="sx" type="button" aria-label="Close" data-close>✕</button></div>'+html;bg.classList.add('on');sh.scrollTop=0}
+sh.addEventListener('click',e=>{if(e.target.closest('[data-close]'))closeSheet()});
+{let y0=null;sh.addEventListener('touchstart',e=>{y0=sh.scrollTop<=0?e.touches[0].clientY:null},{passive:true});sh.addEventListener('touchend',e=>{if(y0!=null&&e.changedTouches[0].clientY-y0>90)closeSheet();y0=null},{passive:true})}
 function closeSheet(){bg.classList.remove('on');sh.innerHTML='';urls.forEach(u=>URL.revokeObjectURL(u));urls=[]}
 bg.addEventListener('click',e=>{if(e.target===bg)closeSheet()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){closeSheet();closeViewer()}if($('#viewer').classList.contains('on')&&(e.key==='ArrowLeft'||e.key==='ArrowRight'))step(e.key==='ArrowLeft'?-1:1)});
