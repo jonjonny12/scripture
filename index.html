@@ -224,6 +224,7 @@ const fmtN=n=>n==null?'—':Number(n)>=1e6?(n/1e6).toFixed(1).replace(/\.0$/,'')
 const scriptStats=id=>{const ps=posts.filter(x=>x.script_id===id);return {n:ps.length,v:ps.reduce((s,x)=>s+(Number(x.views)||0),0)}};
 const userViews=id=>posts.filter(x=>x.creator_id===id).reduce((s,x)=>s+(Number(x.views)||0),0);
 const prof=id=>profiles.find(p=>p.id===id);
+const shown=()=>profiles.filter(p=>!p.hidden||p.id===me?.id);
 const nameOf=p=>p?.display_name||p?.username||'Someone';
 const avatar=(p,size=32)=>/^https:\/\//.test(p?.avatar_url||'')?`<img class="av" src="${esc(p.avatar_url)}" alt="" style="width:${size}px;height:${size}px">`:`<span class="av" style="width:${size}px;height:${size}px;font-size:${Math.round(size*.44)}px;background:${AVC[hash(p?.id||'x')%AVC.length]}">${esc((nameOf(p)[0]||'?').toUpperCase())}</span>`;
 
@@ -439,7 +440,7 @@ function renderPnl(){
  const by={};logged.forEach(x=>x.es.forEach(en=>{by[en.source]=(by[en.source]||0)+Number(en.amount)}));
  const byList=Object.entries(by).sort((a,b)=>b[1]-a[1]),byMax=Math.max(1,...byList.map(x=>x[1]));
  const yr=rows.filter(x=>x.day.startsWith(cy+'-')).reduce((s,x)=>s+Number(x.amount),0),at=rows.reduce((s,x)=>s+Number(x.amount),0);
- const sel=!isAdmin()?'<p class="sub" style="margin-top:-4px">Only you can see your PnL.</p>':`<select class="f" id="whoSel" style="margin-bottom:12px"><option value="team" ${who==='team'?'selected':''}>Everyone (team total)</option>${[me,...profiles.filter(p=>p.id!==me.id)].map(p=>`<option value="${esc(p.id)}" ${who===p.id?'selected':''}>${p.id===me.id?'Me':esc(nameOf(p))} (@${esc(p.username)})</option>`).join('')}</select>`;
+ const sel=!isAdmin()?'<p class="sub" style="margin-top:-4px">Only you can see your PnL.</p>':`<select class="f" id="whoSel" style="margin-bottom:12px"><option value="team" ${who==='team'?'selected':''}>Everyone (team total)</option>${[me,...shown().filter(p=>p.id!==me.id)].map(p=>`<option value="${esc(p.id)}" ${who===p.id?'selected':''}>${p.id===me.id?'Me':esc(nameOf(p))} (@${esc(p.username)})</option>`).join('')}</select>`;
  let h=`<div class="mhead"><button class="nav" data-a="prev" aria-label="Previous month">‹</button><h1>${MON[cm]} ${cy}</h1><button class="nav" data-a="next" aria-label="Next month">›</button></div>${sel}`;
  if(!ready){$('#main').innerHTML=h+'<div class="empty"><b>Loading…</b></div>';return}
  h+=`<div class="hero"><div class="lbl">Fees and CPA this month</div><div class="big num">${money(tot)}</div><div class="lbl">${logged.length?`${logged.length} day${logged.length>1?'s':''} logged`:'Tap a day to log what came in'}</div><div class="fig"><svg id="cum"></svg></div></div>
@@ -468,7 +469,7 @@ function daySheet(k){
  let lastCat='Kalshi';try{lastCat=localStorage.getItem('lastCat')||'Kalshi'}catch{}if(!cats.includes(lastCat))lastCat='Kalshi';
  const forWho=who==='team'?me.id:(who||me.id),canPickWho=isAdmin();
  openSheet(`<h2>${dt.toLocaleDateString('en-US',{weekday:'long',month:'short',day:'numeric'})}</h2><div id="el"></div>
- <form id="pf">${canPickWho?`<label for="pwho">Creator</label><select class="f" id="pwho">${[me,...profiles.filter(p=>p.id!==me.id)].map(p=>`<option value="${esc(p.id)}" ${p.id===forWho?'selected':''}>${p.id===me.id?'Me':esc(nameOf(p))} (@${esc(p.username)})</option>`).join('')}</select>`:''}
+ <form id="pf">${canPickWho?`<label for="pwho">Creator</label><select class="f" id="pwho">${[me,...shown().filter(p=>p.id!==me.id)].map(p=>`<option value="${esc(p.id)}" ${p.id===forWho?'selected':''}>${p.id===me.id?'Me':esc(nameOf(p))} (@${esc(p.username)})</option>`).join('')}</select>`:''}
  <label for="pcat">Source</label><select class="f" id="pcat">${cats.map(c=>`<option ${c===lastCat?'selected':''}>${esc(c)}</option>`).join('')}<option value="__new">＋ Add custom…</option></select>
  <input class="f" id="pnew" placeholder="Custom source name" maxlength="40" style="display:none;margin-top:8px">
  <label for="pa">Fees / CPA amount</label><input class="f amt-in num" id="pa" inputmode="decimal" autocomplete="off" placeholder="$0">
@@ -501,13 +502,13 @@ let sheetRefresh=null;
 function renderCreators(){
  const added={},used={};scripts.forEach(s=>{if(s.created_by)added[s.created_by]=(added[s.created_by]||0)+1});uses.forEach(u=>used[u.creator_id]=(used[u.creator_id]||0)+1);
  const fmt=n=>n==null?'—':Number(n)>=1e6?(n/1e6).toFixed(1).replace(/\.0$/,'')+'M':Number(n)>=1e3?(n/1e3).toFixed(1).replace(/\.0$/,'')+'k':String(n);
- const board=profiles.map(p=>({p,views:posts.some(x=>x.creator_id===p.id&&x.views!=null)?userViews(p.id):null,add:added[p.id]||0,use:used[p.id]||0})).sort((a,b)=>(b.views??-1)-(a.views??-1)||b.use-a.use||b.add-a.add);
+ const board=shown().map(p=>({p,views:posts.some(x=>x.creator_id===p.id&&x.views!=null)?userViews(p.id):null,add:added[p.id]||0,use:used[p.id]||0})).sort((a,b)=>(b.views??-1)-(a.views??-1)||b.use-a.use||b.add-a.add);
  const anyViews=board.some(x=>x.views!=null);
  let h=installCard()+`<div class="hero" style="display:flex;gap:14px;align-items:center"><button class="avbtn" data-a="editname" aria-label="Change profile photo">${avatar(me,56)}<span class="cam">＋</span></button><div style="flex:1;min-width:0"><div style="font:800 20px Montserrat,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(nameOf(me))}${isAdmin()?'<span class="badge">ADMIN</span>':''}</div><div class="lbl">@${esc(me.username)} · ${fmtN(userViews(me.id))} views · ${used[me.id]||0} scripts used</div></div><button class="btn" data-a="openprof" data-u="${esc(me.username)}" style="height:38px">My page</button></div>
  <h1 style="margin-top:22px">Leaderboard</h1><p class="sub">Ranked by views${anyViews?'':' (scripts used until views are connected)'}</p>
  <div class="hero"><div class="lbh"><span>Creator</span><span class="n">Views</span><span class="n">Used</span><span class="n">Added</span></div>${board.map((x,i)=>`<div class="lb click" data-a="openprof" data-u="${esc(x.p.username)}" role="button" tabindex="0"><span class="rk ${i<3?'top':''}">${i+1}</span>${avatar(x.p,34)}<span class="who" style="flex:1"><b>${esc(nameOf(x.p))}${x.p.id===me.id?' (you)':''}${x.p.role==='admin'?'<span class="badge">ADMIN</span>':''}</b><small>@${esc(x.p.username)}</small></span><span class="n num">${fmt(x.views)}</span><span class="n num">${x.use}</span><span class="n num">${x.add}</span></div>`).join('')}
  ${anyViews?'':'<div class="soon">Tap anyone to see their posts. Views fill in automatically once linked accounts start tracking.</div>'}</div>
- ${isAdmin()?`<h2>Manage creators (${profiles.length})</h2><div class="hero">${profiles.filter(p=>p.id!==me.id).map(p=>`<div class="lb">${avatar(p,34)}<span class="who" style="flex:1"><b>${esc(nameOf(p))}${p.role==='admin'?'<span class="badge">ADMIN</span>':''}</b><small>@${esc(p.username)} · joined ${new Date(p.created_at).toLocaleDateString('en-US',{month:'short',year:'numeric'})}</small></span><button class="btn ghost" data-a="role" data-id="${esc(p.id)}" style="height:36px;font-size:13px">${p.role==='admin'?'Remove admin':'Make admin'}</button></div>`).join('')||'<div class="lbl" style="padding:8px 2px">No one else yet. Send them the invite link.</div>'}</div>`:''}`;
+ ${isAdmin()?`<h2>Manage creators (${shown().length})</h2><div class="hero">${shown().filter(p=>p.id!==me.id).map(p=>`<div class="lb">${avatar(p,34)}<span class="who" style="flex:1"><b>${esc(nameOf(p))}${p.role==='admin'?'<span class="badge">ADMIN</span>':''}</b><small>@${esc(p.username)} · joined ${new Date(p.created_at).toLocaleDateString('en-US',{month:'short',year:'numeric'})}</small></span><button class="btn ghost" data-a="role" data-id="${esc(p.id)}" style="height:36px;font-size:13px">${p.role==='admin'?'Remove admin':'Make admin'}</button></div>`).join('')||'<div class="lbl" style="padding:8px 2px">No one else yet. Send them the invite link.</div>'}</div>`:''}`;
  $('#main').innerHTML=h;
 }
 function renderSettings(){
