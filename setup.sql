@@ -167,3 +167,59 @@ alter table public.profiles add column if not exists views bigint;
 do $$ begin
   begin alter publication supabase_realtime add table public.script_uses; exception when duplicate_object then null; end;
 end $$;
+
+-- ---------- Linked social accounts (many per creator) ----------
+create table if not exists public.social_accounts (
+  id uuid primary key default gen_random_uuid(),
+  creator_id uuid not null references public.profiles(id) on delete cascade default auth.uid(),
+  platform text not null check (platform in ('tiktok','instagram','facebook')),
+  handle text not null check (char_length(handle) between 1 and 60),
+  external_id text,
+  status text not null default 'pending' check (status in ('pending','connected','error')),
+  created_at timestamptz not null default now(),
+  unique (platform, handle)
+);
+alter table public.social_accounts enable row level security;
+drop policy if exists "accounts read" on public.social_accounts;
+create policy "accounts read" on public.social_accounts for select to authenticated using (true);
+drop policy if exists "accounts add own" on public.social_accounts;
+create policy "accounts add own" on public.social_accounts for insert to authenticated with check (creator_id = auth.uid() or public.is_admin());
+drop policy if exists "accounts remove own" on public.social_accounts;
+create policy "accounts remove own" on public.social_accounts for delete to authenticated using (creator_id = auth.uid() or public.is_admin());
+grant select, insert, delete on public.social_accounts to authenticated;
+
+-- ---------- Tracked posts (filled by the hourly tracker, or added by hand) ----------
+create table if not exists public.posts (
+  id uuid primary key default gen_random_uuid(),
+  creator_id uuid not null references public.profiles(id) on delete cascade default auth.uid(),
+  account_id uuid references public.social_accounts(id) on delete set null,
+  platform text not null check (platform in ('tiktok','instagram','facebook')),
+  external_id text,
+  url text not null check (url ~ '^https://'),
+  caption text,
+  cover_url text,
+  category text check (category in ('kalshi','fomo','political')),
+  script_id uuid references public.scripts(id) on delete set null,
+  views bigint, likes bigint, comments bigint, shares bigint,
+  posted_at timestamptz,
+  synced_at timestamptz,
+  created_at timestamptz not null default now(),
+  unique (platform, url)
+);
+create index if not exists posts_creator_idx on public.posts(creator_id);
+create index if not exists posts_script_idx on public.posts(script_id);
+alter table public.posts enable row level security;
+drop policy if exists "posts read" on public.posts;
+create policy "posts read" on public.posts for select to authenticated using (true);
+drop policy if exists "posts add own" on public.posts;
+create policy "posts add own" on public.posts for insert to authenticated with check (creator_id = auth.uid() or public.is_admin());
+drop policy if exists "posts edit own" on public.posts;
+create policy "posts edit own" on public.posts for update to authenticated using (creator_id = auth.uid() or public.is_admin()) with check (creator_id = auth.uid() or public.is_admin());
+drop policy if exists "posts remove own" on public.posts;
+create policy "posts remove own" on public.posts for delete to authenticated using (creator_id = auth.uid() or public.is_admin());
+grant select, insert, update, delete on public.posts to authenticated;
+
+do $$ begin
+  begin alter publication supabase_realtime add table public.posts; exception when duplicate_object then null; end;
+  begin alter publication supabase_realtime add table public.social_accounts; exception when duplicate_object then null; end;
+end $$;
