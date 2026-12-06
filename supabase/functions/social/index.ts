@@ -2,6 +2,7 @@
 // Routes (all under /functions/v1/social):
 //   POST /start           { platform }  -> { url }   (signed-in user; starts "Connect TikTok")
 //   GET  /tiktok-callback ?code&state            (TikTok redirects here after login)
+//   GET  /meta-callback   ?code&state            (Facebook/Instagram login redirects here)
 //   POST /sync-me                                (signed-in user; refresh their own accounts)
 //   POST /sync                                   (hourly job; refreshes every account)
 import { createClient } from "npm:@supabase/supabase-js@2";
@@ -19,6 +20,12 @@ const TT_SECRET = Deno.env.get("TIKTOK_CLIENT_SECRET") ?? "";
 const APP_URL = Deno.env.get("APP_URL") ?? "https://scripture-sand.vercel.app";
 const FN_URL = `${SUPABASE_URL}/functions/v1/social`;
 const TT_REDIRECT = `${FN_URL}/tiktok-callback`;
+// Meta (Instagram + Facebook Pages) via Facebook Login for Business
+const META_APP_ID = Deno.env.get("META_APP_ID") ?? "860918267115132";
+const META_CONFIG_ID = Deno.env.get("META_CONFIG_ID") ?? "1530838856786155";
+const META_SECRET = Deno.env.get("META_APP_SECRET") ?? "";
+const GV = "v23.0";
+const META_REDIRECT = `${FN_URL}/meta-callback`;
 
 const admin = createClient(SUPABASE_URL, SERVICE_KEY, { auth: { persistSession: false } });
 const cors = {
@@ -109,6 +116,102 @@ async function syncTikTok(acct: { id: string; creator_id: string }, pages = 3) {
   return saved;
 }
 
+/* ---------------- Meta ---------------- */
+async function graph(path: string, token: string, params: Record<string, string> = {}) {
+  const u = new URL(`https://graph.facebook.com/${GV}/${path.replace(/^\//, "")}`);
+  for (const [k, v] of Object.entries(params)) u.searchParams.set(k, v);
+  u.searchParams.set("access_token", token);
+  const r = await fetch(u);
+  const j = await r.json();
+  if (!r.ok || j.error) throw new Error("Meta: " + (j.error?.message || r.status));
+  return j;
+}
+async function metaToken(accountId: string) {
+  const { data: tok } = await admin.from("social_tokens").select("access_token").eq("account_id", accountId).single();
+  if (!tok) throw new Error("No token");
+  return tok.access_token as string;
+}
+async function igViews(mediaId: string, token: string): Promise<number | null> {
+  for (const metric of ["views", "total_views"]) {
+    try {
+      const j = await graph(`${mediaId}/insights`, token, { metric });
+      const v = j.data?.[0]?.values?.[0]?.value ?? j.data?.[0]?.total_value?.value;
+      if (typeof v === "number") return v;
+    } catch (_) { /* try next metric */ }
+  }
+  return null;
+}
+async function syncInstagram(acct: { id: string; creator_id: string; external_id?: string }, pages = 2) {
+  const token = await metaToken(acct.id);
+  const { data: a } = await admin.from("social_accounts").select("external_id").eq("id", acct.id).single();
+  let next: string | null = `${a!.external_id}/media`, n = 0, saved = 0;
+  let params: Record<string, string> = { fields: "id,caption,media_type,media_product_type,thumbnail_url,media_url,permalink,timestamp,like_count,comments_count", limit: "50" };
+  while (next && n < pages) {
+    n++;
+    const j = await graph(next, token, params);
+    const rows: any[] = [];
+    for (const m of j.data ?? []) {
+      const caption = (m.caption || "").trim();
+      const category = categoryOf(caption);
+      if (!category) continue;
+      rows.push({
+        creator_id: acct.creator_id, account_id: acct.id, platform: "instagram", external_id: String(m.id),
+        url: m.permalink || `https://www.instagram.com/`, caption: caption || null,
+        cover_url: m.thumbnail_url || m.media_url || null, category,
+        views: await igViews(m.id, token), likes: m.like_count ?? null, comments: m.comments_count ?? null, shares: null,
+        posted_at: m.timestamp ? new Date(m.timestamp).toISOString() : null, synced_at: new Date().toISOString(),
+      });
+    }
+    if (rows.length) {
+      const { error } = await admin.from("posts").upsert(rows, { onConflict: "platform,external_id" });
+      if (error) throw new Error("Saving posts: " + error.message);
+      saved += rows.length;
+    }
+    const after = j.paging?.cursors?.after;
+    if (j.paging?.next && after) { params = { ...params, after }; } else next = null;
+  }
+  await admin.from("social_accounts").update({ synced_at: new Date().toISOString(), status: "connected", last_error: null }).eq("id", acct.id);
+  return saved;
+}
+async function fbVideoViews(videoId: string, token: string): Promise<number | null> {
+  for (const metric of ["total_video_views", "blue_reels_play_count", "fb_reels_total_plays"]) {
+    try {
+      const j = await graph(`${videoId}/video_insights`, token, { metric });
+      const v = j.data?.[0]?.values?.[0]?.value;
+      if (typeof v === "number") return v;
+    } catch (_) { /* try next metric */ }
+  }
+  return null;
+}
+async function syncFacebook(acct: { id: string; creator_id: string }) {
+  const token = await metaToken(acct.id);
+  const { data: a } = await admin.from("social_accounts").select("external_id").eq("id", acct.id).single();
+  const seen = new Set<string>(); const rows: any[] = [];
+  for (const edge of ["video_reels", "videos"]) {
+    let j: any;
+    try { j = await graph(`${a!.external_id}/${edge}`, token, { fields: "id,description,permalink_url,picture,created_time", limit: "50" }); } catch (_) { continue; }
+    for (const v of j.data ?? []) {
+      if (seen.has(v.id)) continue; seen.add(v.id);
+      const caption = (v.description || "").trim();
+      const category = categoryOf(caption);
+      if (!category) continue;
+      rows.push({
+        creator_id: acct.creator_id, account_id: acct.id, platform: "facebook", external_id: String(v.id),
+        url: v.permalink_url ? (v.permalink_url.startsWith("http") ? v.permalink_url : `https://www.facebook.com${v.permalink_url}`) : "https://www.facebook.com/",
+        caption: caption || null, cover_url: v.picture || null, category,
+        views: await fbVideoViews(v.id, token), likes: null, comments: null, shares: null,
+        posted_at: v.created_time ? new Date(v.created_time).toISOString() : null, synced_at: new Date().toISOString(),
+      });
+    }
+  }
+  if (rows.length) {
+    const { error } = await admin.from("posts").upsert(rows, { onConflict: "platform,external_id" });
+    if (error) throw new Error("Saving posts: " + error.message);
+  }
+  await admin.from("social_accounts").update({ synced_at: new Date().toISOString(), status: "connected", last_error: null }).eq("id", acct.id);
+  return rows.length;
+}
+
 async function syncAccounts(filter: { creator_id?: string }, minAgeMin: number) {
   let q = admin.from("social_accounts").select("id,creator_id,platform,synced_at").eq("status", "connected");
   if (filter.creator_id) q = q.eq("creator_id", filter.creator_id);
@@ -118,6 +221,8 @@ async function syncAccounts(filter: { creator_id?: string }, minAgeMin: number) 
     if (a.synced_at && Date.now() - new Date(a.synced_at).getTime() < minAgeMin * 60_000) { out[a.id] = "skipped (recent)"; continue; }
     try {
       if (a.platform === "tiktok") out[a.id] = await syncTikTok(a);
+      else if (a.platform === "instagram") out[a.id] = await syncInstagram(a);
+      else if (a.platform === "facebook") out[a.id] = await syncFacebook(a);
     } catch (e) {
       out[a.id] = String((e as Error).message);
       await admin.from("social_accounts").update({ last_error: String((e as Error).message).slice(0, 300) }).eq("id", a.id);
@@ -135,10 +240,19 @@ Deno.serve(async (req) => {
       const user = await userFrom(req);
       if (!user) return json({ error: "Sign in again" }, 401);
       const { platform } = await req.json().catch(() => ({}));
-      if (platform !== "tiktok") return json({ error: "Only TikTok can be connected right now" }, 400);
-      if (!TT_KEY || !TT_SECRET) return json({ error: "TikTok isn't set up yet" }, 500);
+      if (!["tiktok", "instagram", "facebook"].includes(platform)) return json({ error: "Unknown platform" }, 400);
       const state = crypto.randomUUID();
-      await admin.from("oauth_states").insert({ state, creator_id: user.id, platform });
+      const { error: stErr } = await admin.from("oauth_states").insert({ state, creator_id: user.id, platform });
+      if (stErr) return json({ error: "Couldn't start: " + stErr.message }, 500);
+      if (platform !== "tiktok") {
+        if (!META_SECRET) return json({ error: "Instagram isn't set up yet" }, 500);
+        const url = `https://www.facebook.com/${GV}/dialog/oauth?` + new URLSearchParams({
+          client_id: META_APP_ID, redirect_uri: META_REDIRECT, state, config_id: META_CONFIG_ID,
+          response_type: "code", override_default_response_type: "true",
+        });
+        return json({ url });
+      }
+      if (!TT_KEY || !TT_SECRET) return json({ error: "TikTok isn't set up yet" }, 500);
       const url = "https://www.tiktok.com/v2/auth/authorize/?" + new URLSearchParams({
         client_key: TT_KEY, scope: "user.info.basic,video.list", response_type: "code", redirect_uri: TT_REDIRECT, state, disable_auto_auth: "1",
       });
@@ -177,6 +291,51 @@ Deno.serve(async (req) => {
       return back("tiktok");
     }
 
+    if (path === "/meta-callback") {
+      const u = new URL(req.url);
+      const code = u.searchParams.get("code"), state = u.searchParams.get("state");
+      if (u.searchParams.get("error")) return back("cancelled");
+      if (!code || !state) return back("failed");
+      const { data: st } = await admin.from("oauth_states").select("*").eq("state", state).single();
+      await admin.from("oauth_states").delete().eq("state", state);
+      if (!st || Date.now() - new Date(st.created_at).getTime() > 20 * 60_000) return back("expired");
+      const short = await fetch(`https://graph.facebook.com/${GV}/oauth/access_token?` + new URLSearchParams({
+        client_id: META_APP_ID, redirect_uri: META_REDIRECT, client_secret: META_SECRET, code,
+      })).then((r) => r.json());
+      if (!short.access_token) throw new Error("Meta token: " + (short.error?.message || "no token"));
+      const long = await fetch(`https://graph.facebook.com/${GV}/oauth/access_token?` + new URLSearchParams({
+        grant_type: "fb_exchange_token", client_id: META_APP_ID, client_secret: META_SECRET, fb_exchange_token: short.access_token,
+      })).then((r) => r.json());
+      const userToken = long.access_token || short.access_token;
+      const pages = await graph("me/accounts", userToken, {
+        fields: "id,name,access_token,picture{url},instagram_business_account{id,username,profile_picture_url}", limit: "100",
+      });
+      let added = 0, taken = 0;
+      for (const pg of pages.data ?? []) {
+        const want = st.platform === "instagram" ? pg.instagram_business_account : pg;
+        if (!want) continue;
+        const ext = String(want.id);
+        const platform = st.platform === "instagram" ? "instagram" : "facebook";
+        const { data: existing } = await admin.from("social_accounts").select("id,creator_id").eq("platform", platform).eq("external_id", ext).maybeSingle();
+        if (existing && existing.creator_id !== st.creator_id) { taken++; continue; }
+        const handle = platform === "instagram" ? (want.username || "instagram") : (pg.name || "facebook");
+        const { data: acct, error } = await admin.from("social_accounts").upsert({
+          creator_id: st.creator_id, platform, external_id: ext, handle: handle.slice(0, 60), display_name: handle,
+          avatar_url: platform === "instagram" ? (want.profile_picture_url ?? null) : (pg.picture?.data?.url ?? null),
+          status: "connected", last_error: null,
+        }, { onConflict: "platform,external_id" }).select("id,creator_id").single();
+        if (error || !acct) continue;
+        await admin.from("social_tokens").upsert({
+          account_id: acct.id, access_token: pg.access_token, refresh_token: null, expires_at: null,
+          scope: "meta", updated_at: new Date().toISOString(),
+        });
+        added++;
+        try { platform === "instagram" ? await syncInstagram(acct, 3) : await syncFacebook(acct); } catch (_) { /* retry hourly */ }
+      }
+      if (!added) return back(taken ? "taken" : st.platform === "instagram" ? "noig" : "nopage");
+      return back(st.platform);
+    }
+
     if (path === "/sync-me" && req.method === "POST") {
       const user = await userFrom(req);
       if (!user) return json({ error: "Sign in again" }, 401);
@@ -190,7 +349,7 @@ Deno.serve(async (req) => {
     return json({ error: "Not found" }, 404);
   } catch (e) {
     console.error(e);
-    if (path === "/tiktok-callback") return back("failed");
+    if (path === "/tiktok-callback" || path === "/meta-callback") return back("failed");
     return json({ error: String((e as Error).message) }, 500);
   }
 });
