@@ -87,7 +87,8 @@ async function syncTikTok(acct: { id: string; creator_id: string }, pages = 3) {
     if (!r.ok || (j.error && j.error.code !== "ok")) throw new Error("TikTok video list: " + (j.error?.message || r.status));
     const vids = j.data?.videos ?? [];
     const rows = vids.map((v: any) => {
-      const caption = [v.title, v.video_description].filter(Boolean).join(" ").trim();
+      const t = (v.title || "").trim(), d = (v.video_description || "").trim();
+      const caption = !t ? d : !d ? t : (d.includes(t) ? d : t.includes(d) ? t : `${t} ${d}`);
       return {
         creator_id: acct.creator_id, account_id: acct.id, platform: "tiktok", external_id: String(v.id),
         url: v.share_url || `https://www.tiktok.com/video/${v.id}`, caption: caption || null,
