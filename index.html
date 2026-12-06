@@ -426,7 +426,7 @@ function scriptSheet(s){
  $('#trb').onclick=()=>$('#trf').click();
  $('#trf').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;const b=$('#trb'),st=$('#trs'),ta=$('#sbx');b.disabled=true;st.hidden=false;
   try{const text=await transcribe(f,m=>st.textContent=m);if(!text){st.textContent='No speech found in that video.';return}
-   ta.value=ta.value.trim()?ta.value.trim()+'\n\n'+text:text;st.textContent='Done. Check the wording, then save.';if(!$('#st').value.trim())$('#st').value=text.split(/[.!?]/)[0].slice(0,80)}
+   ta.value=ta.value.trim()?ta.value.trim()+'\n\n'+text:text;st.textContent='Done. Check the wording, then save.'}
   catch(err){st.textContent='Couldn’t transcribe. '+(err?.message||'Try again.')}finally{b.disabled=false}};
  $('#sf').onsubmit=async e=>{e.preventDefault();const title=$('#st').value.trim(),body=$('#sbx').value.trim(),cat=segVal('cat');
   if(!body&&!keep.length&&!add.length){$('#se').textContent='Add the script text first.';return}
@@ -458,7 +458,7 @@ self.postMessage({t:'run'});const o=await asr(e.data,{chunk_length_s:30,stride_l
 async function audio16k(file){const AC=window.AudioContext||window.webkitAudioContext;const ac=new AC();let buf;try{buf=await ac.decodeAudioData(await file.arrayBuffer())}catch{throw new Error('Couldn’t read the sound in that file.')}finally{ac.close?.()}
  const n=Math.ceil(buf.duration*16000),off=new OfflineAudioContext(1,n,16000),src=off.createBufferSource();src.buffer=buf;src.connect(off.destination);src.start();return (await off.startRendering()).getChannelData(0)}
 async function transcribe(file,say){say('Reading audio…');const pcm=await audio16k(file);if(pcm.length>16000*60*15)throw new Error('Keep it under 15 minutes.');
- const w=trW();return new Promise((res,rej)=>{w.onmessage=({data:d})=>{if(d.t==='dl')say(`Getting the speech model ready (first time only)… ${Math.round(d.p)}%`);else if(d.t==='run')say('Transcribing… keep Scripture open.');else if(d.t==='ok')res(d.text.replace(/\s+/g,' ').replace(/\[(BLANK_AUDIO|MUSIC|Music)\]/g,'').trim());else rej(new Error(d.m))};w.onerror=e=>{trWorker=null;rej(new Error(e.message||'Speech model failed to load.'))};say('Getting the speech model ready…');w.postMessage(pcm,[pcm.buffer])})}
+ const w=trW();return new Promise((res,rej)=>{w.onmessage=({data:d})=>{if(d.t==='dl')say(`Getting the speech model ready (first time only)… ${Math.round(d.p)}%`);else if(d.t==='run')say('Transcribing… keep Scripture open.');else if(d.t==='ok')res(d.text.replace(/\s+/g,' ').replace(/\s*[\[(][^\])]{0,40}[\])]\s*/g,' ').trim().replace(/^./,c=>c.toUpperCase()));else rej(new Error(d.m))};w.onerror=e=>{trWorker=null;rej(new Error(e.message||'Speech model failed to load.'))};say('Getting the speech model ready…');w.postMessage(pcm,[pcm.buffer])})}
 function squareJpeg(file,size=480){return new Promise((res,rej)=>{const u=URL.createObjectURL(file),im=new Image();im.onload=()=>{const s=Math.min(im.naturalWidth,im.naturalHeight),c=document.createElement('canvas');c.width=c.height=size;const x=c.getContext('2d');x.drawImage(im,(im.naturalWidth-s)/2,(im.naturalHeight-s)/2,s,s,0,0,size,size);URL.revokeObjectURL(u);c.toBlob(b=>b?res(b):rej(new Error('Couldn’t read that photo')),'image/jpeg',.9)};im.onerror=()=>{URL.revokeObjectURL(u);rej(new Error('Couldn’t read that photo. Try a JPEG or PNG.'))};im.src=u})}
 function nameSheet(){
  let blob=null,clear=false;
