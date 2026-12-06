@@ -296,10 +296,10 @@ function scriptSheet(s){
  let keep=[...(s?.media||[])],add=[];
  openSheet(`<h2>${s?'Edit script':'New script'}</h2><form id="sf">
  <span class="lab">Category</span>${seg('cat',Object.entries(CATS),s?.cat||(view in CATS?view:'kalshi'))}
- <label for="st">Title</label><input class="f" id="st" maxlength="120" placeholder="e.g. Election night odds hook" value="${esc(s?.title||'')}">
- <label for="sbx">Script</label><textarea class="f" id="sbx" placeholder="Paste or type the script…">${esc(s?.body||'')}</textarea>
  <span class="lab">Photos and videos</span><label class="pick"><input type="file" id="mfile" multiple accept="image/*,video/*"><span>＋ Add photos or videos</span></label>
  <div class="strip" id="att"></div><p class="hint">Uploaded as the original file, full quality. Up to 50 MB each.</p>
+ <label for="st">Title</label><input class="f" id="st" maxlength="120" placeholder="e.g. Election night odds hook" value="${esc(s?.title||'')}">
+ <label for="sbx">Script</label><textarea class="f" id="sbx" placeholder="Paste or type the script…">${esc(s?.body||'')}</textarea>
  <div class="err" id="se"></div>
  <div class="row"><button class="btn red" type="submit" style="flex:1">${s?'Save changes':'Add script'}</button><button class="btn" type="button" id="sc">Cancel</button></div></form>`);
  const drawAtt=()=>{$('#att').innerHTML=[...keep.map((a,i)=>({k:'keep',i,kind:a.kind,u:a.url})),...add.map((a,i)=>({k:'add',i,kind:a.kind,u:a.url}))].map(x=>`<div class="th" style="cursor:default">${x.kind==='video'?`<video src="${esc(x.u)}#t=0.1" muted playsinline preload="metadata"></video><span class="b">▶</span>`:`<img src="${esc(x.u)}" alt="">`}<button type="button" class="rm" data-k="${x.k}" data-i="${x.i}" aria-label="Remove">✕</button></div>`).join('')};
