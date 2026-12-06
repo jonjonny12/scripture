@@ -346,3 +346,6 @@ grant execute on function public.post_gains(timestamptz) to authenticated;
 -- Keep 45 days of history
 do $$ begin perform cron.unschedule('scripture-prune-snapshots'); exception when others then null; end $$;
 select cron.schedule('scripture-prune-snapshots', '17 4 * * *', $job$ delete from public.post_snapshots where at < now() - interval '45 days' $job$);
+
+-- Auto-link: remembers whether a video's script was matched automatically or picked by a person
+alter table public.posts add column if not exists link_source text check (link_source in ('auto','manual'));

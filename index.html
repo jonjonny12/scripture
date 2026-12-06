@@ -454,7 +454,7 @@ function scriptSheet(s){
    btn.textContent='Saving…';const media=[...keep,...up];
    if(s){const {error}=await sb.from('scripts').update({title,body,cat,media,updated_at:new Date().toISOString()}).eq('id',s.id);if(error)throw error;
     dropMedia((s.media||[]).filter(a=>!keep.includes(a)))}
-   else{const {error}=await sb.from('scripts').insert({title,body,cat,media});if(error)throw error}
+   else{const {error}=await sb.from('scripts').insert({title,body,cat,media});if(error)throw error;callFn('/autolink').then(r=>{if(r?.linked){toast(`Linked ${r.linked} video${r.linked>1?'s':''} to scripts`);loadPosts()}}).catch(()=>{})}
    closeSheet();toast(s?'Saved':'Added to '+CATS[cat]);await loadScripts();if(cat!==view)location.hash=cat;
   }catch(err){$('#se').textContent='Couldn’t save. '+(err?.message||'Try again.');btn.disabled=false;btn.textContent='Try again'}
  };
@@ -682,20 +682,29 @@ function renderProfile(){
  else h+=`<div class="pgrid">${list.map(x=>`<button class="pt" data-a="post" data-id="${esc(x.id)}" aria-label="${esc((x.caption||'Post').slice(0,80))}, ${fmtN(vOf(x))} views${x.script_id?'':', no script yet'}">${/^https:\/\//.test(x.cover_url||'')?`<img src="${esc(x.cover_url)}" alt="" loading="lazy" referrerpolicy="no-referrer">`:`<span class="ph">${PLAT[x.platform]}</span>`}<span class="shade"></span>${x.script_id?'':'<span class="dot-un" title="No script yet"></span>'}<span class="pv num"><svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>${fmtN(vOf(x))}</span></button>`).join('')}</div>`;
  $('#main').innerHTML=h;
 }
+// Same caption matcher the server uses for auto-linking; here it pre-picks a suggestion.
+const STOPW=new Set('a an the to in on at of and or for is are was were be been this that these those it its just i im my me we our you your he she they them his her their with from by as so but not no yes do did does have has had will would can could should about into out up over what who how why when where all any some more most very really look watch saying says say said'.split(' '));
+const mtoks=t=>(t||'').toLowerCase().replace(/#[\w]+/g,' ').replace(/https?:\S+/g,' ').replace(/\$?\d[\d,.]*\s*k\b/g,' numk ').replace(/[^a-z0-9\s]/g,' ').split(/\s+/).filter(w=>w&&w.length>1&&!STOPW.has(w)).map(w=>w.replace(/(ing|ed|es|s)$/,'')||w);
+function suggestScript(caption,cat){const docs=scripts.map(s=>{const m=new Map();for(const w of mtoks(s.title))m.set(w,1);for(const w of mtoks((s.body||'').split(/\s+/).slice(0,40).join(' ')))if(!m.has(w))m.set(w,.5);return {s,m}});
+ const df=new Map();for(const d of docs)for(const w of d.m.keys())df.set(w,(df.get(w)||0)+1);const N=Math.max(docs.length,1),idf=w=>Math.log(1+N/((df.get(w)||0)+.5));
+ const ct=[...new Set(mtoks(caption))];if(!ct.length)return null;const tot=ct.reduce((a,w)=>a+idf(w),0);
+ const sc=docs.filter(d=>d.s.cat===cat).map(d=>{let o=0;for(const w of ct){const wt=d.m.get(w);if(wt)o+=idf(w)*wt}return {s:d.s,score:o/tot}}).sort((a,b)=>b.score-a.score);
+ return sc[0]&&sc[0].score>=.25&&sc[0].score-(sc[1]?.score||0)>=.1?sc[0].s:null}
 function postSheet(po){
  if(!po)return;
  const cur=po.script_id&&scripts.find(s=>s.id===po.script_id);
+ const sug=!cur&&po.link_source!=='manual'?suggestScript(po.caption,po.category||pv.cat):null;
  openSheet(`<h2>${cur?'Linked script':'Which script was this?'}</h2>${cur?`<button class="btn full" id="gos" style="margin-bottom:12px">Open “${esc(cur.title||'Untitled')}” ›</button>`:''}<form id="pf2">
  <div style="display:flex;gap:12px;align-items:center;margin-bottom:6px">${/^https:\/\//.test(po.cover_url||'')?`<img src="${esc(po.cover_url)}" alt="" referrerpolicy="no-referrer" style="width:64px;aspect-ratio:9/16;object-fit:cover;border-radius:10px;flex:none">`:''}<div style="min-width:0"><div style="font-size:14px;color:#d6d6de;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden">${esc(po.caption||'No caption')}</div><div class="hint">${PLAT[po.platform]} · ▶ ${fmtN(vOf(po))} views${/^https:\/\//.test(po.url||'')?` · <a href="${esc(po.url)}" target="_blank" rel="noopener" style="color:#fff">Open ↗</a>`:''}</div></div></div>
  <span class="lab">Category</span>${seg('mc',Object.entries(PCATS),po.category||pv.cat)}
- <label for="ms">Script</label><select class="f" id="ms"></select>
+ <label for="ms">Script</label><select class="f" id="ms"></select>${po.link_source==='auto'&&cur?'<p class="hint" style="margin-top:-4px">Linked automatically from the caption. Change it if it’s wrong.</p>':sug?'<p class="hint" style="margin-top:-4px">Suggested from the caption. Tap Save if it’s right.</p>':''}
  <div class="err" id="me2"></div>
  <div class="row"><button class="btn red" type="submit" style="flex:1">Save</button><button class="btn" type="button" id="mx">Cancel</button></div></form>`);
- const fill=()=>{const c=segVal('mc');$('#ms').innerHTML='<option value="">Not sure yet</option>'+scripts.filter(s=>s.cat===c).map(s=>`<option value="${esc(s.id)}" ${po.script_id===s.id?'selected':''}>${esc(s.title||'Untitled')}</option>`).join('')};
+ const fill=()=>{const c=segVal('mc');$('#ms').innerHTML='<option value="">Not sure yet</option>'+scripts.filter(s=>s.cat===c).map(s=>`<option value="${esc(s.id)}" ${(po.script_id||sug?.id)===s.id?'selected':''}>${esc(s.title||'Untitled')}</option>`).join('')};
  fill();$('#pf2').addEventListener('click',e=>{if(e.target.closest('.seg button'))setTimeout(fill,0)});
  $('#mx').onclick=closeSheet;
  if($('#gos'))$('#gos').onclick=()=>{closeSheet();focusScript=cur.id;q='';location.hash=cur.cat};
- $('#pf2').onsubmit=async e=>{e.preventDefault();const row={category:segVal('mc'),script_id:$('#ms').value||null};
+ $('#pf2').onsubmit=async e=>{e.preventDefault();const row={category:segVal('mc'),script_id:$('#ms').value||null,link_source:'manual'};
   const {error}=await sb.from('posts').update(row).eq('id',po.id);
   if(error){$('#me2').textContent='Couldn’t save. '+error.message;return}
   closeSheet();toast(row.script_id?'Linked to script ✓':'Saved');pv.cat=row.category;loadPosts()};

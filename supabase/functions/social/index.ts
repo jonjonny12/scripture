@@ -5,6 +5,7 @@
 //   GET  /meta-callback   ?code&state            (Facebook/Instagram login redirects here)
 //   POST /sync-me                                (signed-in user; refresh their own accounts)
 //   POST /sync                                   (hourly job; refreshes every account)
+//   POST /autolink                               (signed-in user; link videos to scripts by caption)
 //   POST /upload-url      { name, type, size } -> { put, url, key }  (signed-in user; big videos go straight to Cloudflare R2)
 //   POST /transcribe      (body: 16 kHz WAV) -> { text }               (signed-in user; speech-to-text via Groq Whisper)
 //   POST /upload-delete   { keys }                                     (signed-in user; removes their own R2 files)
@@ -247,6 +248,55 @@ async function syncAccounts(filter: { creator_id?: string }, minAgeMin: number) 
   return out;
 }
 
+
+/* ---------------- Auto-link videos to scripts ---------------- */
+// Compares a video's caption with each script's title (and opening lines) in the same category.
+// Distinctive words (names, topics) count more than words many scripts share.
+const STOP = new Set("a an the to in on at of and or for is are was were be been this that these those it its just i im my me we our you your he she they them his her their with from by as so but not no yes do did does have has had will would can could should about into out up over what who how why when where all any some more most very really look watch saying says say said".split(" "));
+const toks = (t: string) => (t || "").toLowerCase().replace(/#[\w]+/g, " ").replace(/https?:\S+/g, " ").replace(/\$?\d[\d,.]*\s*k\b/g, " numk ")
+  .replace(/[^a-z0-9\s]/g, " ").split(/\s+/).filter((w) => w && w.length > 1 && !STOP.has(w)).map((w) => w.replace(/(ing|ed|es|s)$/, "") || w);
+type Scr = { id: string; cat: string; title: string | null; body: string | null };
+function scriptIndex(scripts: Scr[]) {
+  const docs = scripts.map((s) => {
+    const m = new Map<string, number>();
+    for (const w of toks(s.title ?? "")) m.set(w, 1);
+    for (const w of toks((s.body ?? "").split(/\s+/).slice(0, 40).join(" "))) if (!m.has(w)) m.set(w, 0.5);
+    return { s, m };
+  });
+  const df = new Map<string, number>();
+  for (const d of docs) for (const w of d.m.keys()) df.set(w, (df.get(w) ?? 0) + 1);
+  const N = Math.max(docs.length, 1);
+  return { docs, idf: (w: string) => Math.log(1 + N / ((df.get(w) ?? 0) + 0.5)) };
+}
+function bestScript(idx: ReturnType<typeof scriptIndex>, caption: string, cat: string) {
+  const ct = [...new Set(toks(caption))];
+  if (!ct.length) return null;
+  const tot = ct.reduce((a, w) => a + idx.idf(w), 0);
+  const sc = idx.docs.filter((d) => d.s.cat === cat).map((d) => {
+    let o = 0;
+    for (const w of ct) { const wt = d.m.get(w); if (wt) o += idx.idf(w) * wt; }
+    return { id: d.s.id, score: o / tot };
+  }).sort((a, b) => b.score - a.score);
+  if (!sc.length || sc[0].score <= 0) return null;
+  return { id: sc[0].id, score: sc[0].score, margin: sc[0].score - (sc[1]?.score ?? 0) };
+}
+// Links only clear matches, and never touches a video someone linked (or unlinked) by hand.
+async function autoLink() {
+  const { data: scripts } = await admin.from("scripts").select("id,cat,title,body");
+  if (!scripts?.length) return 0;
+  const { data: posts } = await admin.from("posts").select("id,caption,category").is("script_id", null).is("link_source", null).not("category", "is", null).limit(2000);
+  const idx = scriptIndex(scripts as Scr[]);
+  let n = 0;
+  for (const p of posts ?? []) {
+    const b = bestScript(idx, p.caption ?? "", p.category);
+    if (b && b.score >= 0.55 && b.margin >= 0.25) {
+      const { error } = await admin.from("posts").update({ script_id: b.id, link_source: "auto" }).eq("id", p.id).is("script_id", null);
+      if (!error) n++;
+    }
+  }
+  return n;
+}
+
 /* ---------------- Router ---------------- */
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
@@ -378,7 +428,8 @@ Deno.serve(async (req) => {
     if (path === "/sync-me" && req.method === "POST") {
       const user = await userFrom(req);
       if (!user) return json({ error: "Sign in again" }, 401);
-      return json({ result: await syncAccounts({ creator_id: user.id }, 10) });
+      const result = await syncAccounts({ creator_id: user.id }, 10);
+      return json({ result, linked: await autoLink().catch(() => 0) });
     }
 
     if (path === "/upload-url" && req.method === "POST") {
@@ -435,8 +486,15 @@ Deno.serve(async (req) => {
       return json({ ok: true });
     }
 
+    if (path === "/autolink" && req.method === "POST") {
+      const user = await userFrom(req);
+      if (!user) return json({ error: "Sign in again" }, 401);
+      return json({ linked: await autoLink() });
+    }
+
     if (path === "/sync") {
-      return json({ result: await syncAccounts({}, 45) });
+      const result = await syncAccounts({}, 45);
+      return json({ result, linked: await autoLink().catch(() => 0) });
     }
 
     return json({ error: "Not found" }, 404);
