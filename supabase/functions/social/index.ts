@@ -22,7 +22,7 @@ const FN_URL = `${SUPABASE_URL}/functions/v1/social`;
 const TT_REDIRECT = `${FN_URL}/tiktok-callback`;
 // Meta (Instagram + Facebook Pages) via Facebook Login for Business
 const META_APP_ID = Deno.env.get("META_APP_ID") ?? "860918267115132";
-const META_CONFIG_ID = Deno.env.get("META_CONFIG_ID") ?? "1530838856786155"; // Facebook Pages (user token)
+const META_CONFIG_ID = Deno.env.get("META_CONFIG_ID") ?? "1625089682997802"; // Facebook Pages (user token)
 const META_IG_CONFIG_ID = Deno.env.get("META_IG_CONFIG_ID") ?? "1445855117533642"; // Instagram, Unified Login (no Page needed)
 const META_SECRET = Deno.env.get("META_APP_SECRET") ?? "";
 const GV = "v23.0";

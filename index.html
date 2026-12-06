@@ -45,6 +45,9 @@ h2{font:800 17px Montserrat,sans-serif;margin:20px 0 10px}
 .rkb{flex:none;font:800 13px Montserrat,sans-serif;color:var(--mute);background:var(--card2);border-radius:8px;padding:3px 7px;margin-top:1px}.rkb.top{color:#111;background:#ffd24a}
 .cv{flex:none;color:var(--grn);font-weight:800;font-size:14px;display:flex;align-items:center;gap:3px;margin-top:2px}
 .by{font-size:12px;color:var(--mute);margin-bottom:6px}
+.perbar{display:flex;gap:4px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:3px;margin:0 0 12px}
+.perbar button{flex:1;height:34px;border:0;border-radius:9px;background:none;color:var(--mute);font-weight:700;font-size:13px;cursor:pointer}
+.perbar button[aria-pressed=true]{background:#fff;color:#111}
 .chip.srt{cursor:pointer;font-weight:600}.chip.srt.on{background:#fff;color:#111;border-color:#fff}
 .crow{display:flex;gap:12px}.cmain{flex:1;min-width:0}
 .cth{flex:none;position:relative;width:76px;aspect-ratio:9/16;border-radius:10px;overflow:hidden;background:#1d1d25;align-self:flex-start}
@@ -231,8 +234,14 @@ const canEditScript=s=>!!s&&(s.created_by===me?.id||isAdmin());
 const PLAT={tiktok:'TikTok',instagram:'Instagram',facebook:'Facebook'},PCOL={tiktok:'#25f4ee',instagram:'#e1306c',facebook:'#1877f2'};
 const PCATS={kalshi:'Kalshi',fomo:'FOMO',political:'Political'};
 const fmtN=n=>n==null?'—':Number(n)>=1e6?(n/1e6).toFixed(1).replace(/\.0$/,'')+'M':Number(n)>=1e3?(n/1e3).toFixed(1).replace(/\.0$/,'')+'k':String(n);
-const scriptStats=id=>{const ps=posts.filter(x=>x.script_id===id);return {n:ps.length,v:ps.reduce((s,x)=>s+(Number(x.views)||0),0)}};
-const userViews=id=>posts.filter(x=>x.creator_id===id).reduce((s,x)=>s+(Number(x.views)||0),0);
+let per='all';try{per=localStorage.getItem('per')||'all'}catch{}
+let gains={};
+const PER={all:'All time','24h':'24h','7d':'7d','30d':'30d'},PER_MS={'24h':864e5,'7d':6048e5,'30d':2592e6};
+const vOf=x=>per==='all'?(x.views==null?null:Number(x.views)):(gains[x.id]??0);
+const perBar=()=>`<div class="perbar" role="group" aria-label="Views period">${Object.entries(PER).map(([k,l])=>`<button data-a="per" data-v="${k}" aria-pressed="${per===k}">${l}</button>`).join('')}</div>`;
+async function loadGains(){if(per==='all'){gains={};return render()}const since=new Date(Date.now()-PER_MS[per]).toISOString();const {data}=await sb.rpc('post_gains',{since});const g={};(data||[]).forEach(r=>g[r.post_id]=Number(r.gain)||0);gains=g;render()}
+const scriptStats=id=>{const ps=posts.filter(x=>x.script_id===id);return {n:ps.length,v:ps.reduce((s,x)=>s+(vOf(x)||0),0)}};
+const userViews=id=>posts.filter(x=>x.creator_id===id).reduce((s,x)=>s+(vOf(x)||0),0);
 const prof=id=>profiles.find(p=>p.id===id);
 const shown=()=>profiles.filter(p=>!p.hidden||p.id===me?.id);
 const nameOf=p=>p?.display_name||p?.username||'Someone';
@@ -301,13 +310,13 @@ function installCard(){
 /* ---------- Scripts ---------- */
 function renderScripts(){
  const all=scripts.filter(s=>s.cat===view),list=all.filter(s=>!q||((s.title||'')+' '+(s.body||'')).toLowerCase().includes(q.toLowerCase())).map(s=>({s,st:scriptStats(s.id)})).sort((a,b)=>ssort==='top'?(b.st.v-a.st.v)||(new Date(b.s.created_at)-new Date(a.s.created_at)):(new Date(b.s.created_at)-new Date(a.s.created_at))).map(x=>x.s);
- let h=installCard()+`<h1>${CATS[view]}</h1><p class="sub">${BLURB[view]}</p><div class="search"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="opacity:.6;flex:none"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg><input id="q" type="search" placeholder="Search scripts" autocomplete="off"></div><div class="chips"><button class="chip srt ${ssort==='top'?'on':''}" data-a="ssort" data-v="top">Top views</button><button class="chip srt ${ssort==='new'?'on':''}" data-a="ssort" data-v="new">Newest</button><span class="chip"><b>${all.length}</b> script${all.length===1?'':'s'}</span></div>`;
+ let h=installCard()+`<h1>${CATS[view]}</h1><p class="sub">${BLURB[view]}</p><div class="search"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="opacity:.6;flex:none"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg><input id="q" type="search" placeholder="Search scripts" autocomplete="off"></div>${perBar()}<div class="chips"><button class="chip srt ${ssort==='top'?'on':''}" data-a="ssort" data-v="top">Top views</button><button class="chip srt ${ssort==='new'?'on':''}" data-a="ssort" data-v="new">Newest</button><span class="chip"><b>${all.length}</b> script${all.length===1?'':'s'}</span></div>`;
  if(!ready)h+='<div class="empty"><b>Loading…</b></div>';
  else if(!list.length)h+=`<div class="empty"><b>${q?'No matches':'No scripts yet'}</b>${q?'Try another word.':'Tap + to add the first '+CATS[view]+' script.'}</div>`;
  else h+=list.map(s=>{const at=Array.isArray(s.media)?s.media:[];const st=scriptStats(s.id);const rank=list.indexOf(s);
- const top=posts.filter(x=>x.script_id===s.id&&/^https:\/\//.test(x.cover_url||'')).sort((a,b)=>(Number(b.views)||0)-(Number(a.views)||0))[0];
+ const top=posts.filter(x=>x.script_id===s.id&&/^https:\/\//.test(x.cover_url||'')).sort((a,b)=>(vOf(b)||0)-(vOf(a)||0))[0];
  const img=at.find(a=>a.kind==='image');
- const thumb=top?`<span class="cth"><img src="${esc(top.cover_url)}" alt="" loading="lazy" referrerpolicy="no-referrer"><span class="ctv num"><svg viewBox="0 0 24 24" width="10" height="10" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>${fmtN(top.views)}</span></span>`:img?`<span class="cth"><img src="${esc(img.url)}" alt="" loading="lazy"></span>`:'';
+ const thumb=top?`<span class="cth"><img src="${esc(top.cover_url)}" alt="" loading="lazy" referrerpolicy="no-referrer"><span class="ctv num"><svg viewBox="0 0 24 24" width="10" height="10" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>${fmtN(vOf(top))}</span></span>`:img?`<span class="cth"><img src="${esc(img.url)}" alt="" loading="lazy"></span>`:'';
  const mine=uses.some(u=>u.script_id===s.id&&u.creator_id===me.id);const usedN=uses.filter(u=>u.script_id===s.id).length;
  return `<article class="card" data-id="${esc(s.id)}"><div class="tap crow" data-a="open" role="button" tabindex="0" aria-label="Open ${esc(s.title||'script')}">${thumb}<div class="cmain"><div class="ch">${ssort==='top'&&st.v?`<span class="rkb ${rank<3?'top':''}">#${rank+1}</span>`:''}<h3>${esc(s.title||'Untitled')}</h3></div><div class="by">by ${esc(nameOf(prof(s.created_by)))}${st.n?` · <span class="vw num">${fmtN(st.v)} views</span>`:''}</div><div class="body">${esc(s.body)}</div></div></div><div class="row"><button class="btn red" data-a="copy">Copy</button>${s.created_by===me.id?'':`<button class="btn ${mine?'used':''}" data-a="used" aria-pressed="${mine}">${mine?'✓ Used':'Mark used'}</button>`}${canEditScript(s)?'<button class="btn ghost" data-a="edit">Edit</button><button class="btn ghost" data-a="del">Delete</button>':''}<span class="meta">${st.n?st.n+' video'+(st.n>1?'s':'')+' · ':''}${usedN?'Used by '+usedN+' · ':''}${ago(s.created_at)}</span></div></article>`}).join('');
  const m=$('#main'),had=document.activeElement?.id==='q';m.innerHTML=h;
@@ -331,6 +340,7 @@ async function onMainClick(e){
  if(a==='invite')return copy(location.origin);
  if(a==='role'){const p=prof(b.dataset.id);if(!p)return;const nr=p.role==='admin'?'creator':'admin';if(!b.dataset.armed){b.dataset.armed=1;b.textContent=nr==='admin'?'Confirm admin':'Confirm remove';return}
   const {error}=await sb.rpc('set_role',{target:p.id,new_role:nr});toast(error?'Couldn’t change role':nr==='admin'?'Made admin':'Admin removed');return loadProfiles()}
+ if(a==='per'){per=b.dataset.v;try{localStorage.setItem('per',per)}catch{}return loadGains()}
  if(a==='ssort'){ssort=b.dataset.v;return render()}
  if(a==='openprof'){location.hash='u-'+b.dataset.u;$('#main').scrollTop=0;return}
  if(a==='back'){if(history.length>1)history.back();else location.hash='creators';return}
@@ -363,15 +373,15 @@ async function onMainClick(e){
 /* ---------- Script view ---------- */
 function scriptView(s){
  const at=Array.isArray(s.media)?s.media:[];const st=scriptStats(s.id);
- const ps=posts.filter(x=>x.script_id===s.id).sort((a,b)=>(Number(b.views)||0)-(Number(a.views)||0));
+ const ps=posts.filter(x=>x.script_id===s.id).sort((a,b)=>(vOf(b)||0)-(vOf(a)||0));
  const usedN=uses.filter(u=>u.script_id===s.id).length;
  const draw=()=>{const mine=uses.some(u=>u.script_id===s.id&&u.creator_id===me.id);
  openSheet(`<span class="chip" style="display:inline-block;margin-bottom:8px">${CATS[s.cat]||''}</span><h2 style="font-size:24px;line-height:1.15">${esc(s.title||'Untitled')}</h2>
- <div class="sv-stats">${st.n?`<span><b class="num" style="color:var(--grn)">${fmtN(st.v)}</b> views</span><span><b class="num">${st.n}</b> video${st.n>1?'s':''}</span><span><b class="num">${fmtN(Math.round(st.v/st.n))}</b> avg</span>`:''}${usedN?`<span>Used by <b>${usedN}</b></span>`:''}<span>${ago(s.created_at)}</span></div>
+ <div class="sv-stats">${st.n?`<span><b class="num" style="color:var(--grn)">${fmtN(st.v)}</b> views${per==='all'?'':' ('+PER[per]+')'}</span><span><b class="num">${st.n}</b> video${st.n>1?'s':''}</span><span><b class="num">${fmtN(Math.round(st.v/st.n))}</b> avg</span>`:''}${usedN?`<span>Used by <b>${usedN}</b></span>`:''}<span>${ago(s.created_at)}</span></div>
  <div class="sv-body">${esc(s.body||'')}</div>
  ${at.length?`<div class="strip" id="svm">${at.map((a,i)=>`<button class="th" data-i="${i}" aria-label="Open attachment ${i+1}">${a.kind==='video'?`<video src="${esc(a.url)}#t=0.1" muted playsinline preload="metadata"></video><span class="b">▶ VIDEO</span>`:`<img src="${esc(a.url)}" alt="" loading="lazy">`}</button>`).join('')}</div>`:''}
  <div class="row" style="position:sticky;bottom:calc(-18px - var(--sb));background:var(--card);padding:12px 0 4px;margin-top:14px"><button class="btn red" id="svc" style="flex:1">Copy script</button>${s.created_by===me.id?'':`<button class="btn ${mine?'used':''}" id="svu">${mine?'✓ Used':'Mark used'}</button>`}${canEditScript(s)?'<button class="btn ghost" id="sve">Edit</button>':''}</div>
- ${ps.length?`<h2 style="font-size:16px;margin:18px 0 0">Videos using this script</h2><div class="sv-posts">${ps.slice(0,24).map(x=>`<button class="pt" data-u="${esc(prof(x.creator_id)?.username||'')}" aria-label="${fmtN(x.views)} views">${/^https:\/\//.test(x.cover_url||'')?`<img src="${esc(x.cover_url)}" alt="" loading="lazy" referrerpolicy="no-referrer">`:`<span class="ph">${PLAT[x.platform]}</span>`}<span class="shade"></span><span class="pv num"><svg viewBox="0 0 24 24" width="12" height="12" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>${fmtN(x.views)}</span></button>`).join('')}</div>`:''}`);
+ ${ps.length?`<h2 style="font-size:16px;margin:18px 0 0">Videos using this script</h2><div class="sv-posts">${ps.slice(0,24).map(x=>`<button class="pt" data-u="${esc(prof(x.creator_id)?.username||'')}" aria-label="${fmtN(vOf(x))} views">${/^https:\/\//.test(x.cover_url||'')?`<img src="${esc(x.cover_url)}" alt="" loading="lazy" referrerpolicy="no-referrer">`:`<span class="ph">${PLAT[x.platform]}</span>`}<span class="shade"></span><span class="pv num"><svg viewBox="0 0 24 24" width="12" height="12" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>${fmtN(vOf(x))}</span></button>`).join('')}</div>`:''}`);
  $('#svc').onclick=()=>copy((s.title?s.title+'\n\n':'')+(s.body||''));
  if($('#svu'))$('#svu').onclick=async()=>{const b=$('#svu');b.disabled=true;const {error}=mine?await sb.from('script_uses').delete().eq('script_id',s.id).eq('creator_id',me.id):await sb.from('script_uses').insert({script_id:s.id,creator_id:me.id});if(error){b.disabled=false;return toast('Couldn’t update')}await loadUses();toast(mine?'Unmarked':'Marked as used ✓');draw()};
  if($('#sve'))$('#sve').onclick=()=>{closeSheet();scriptSheet(s)};
@@ -521,7 +531,7 @@ function renderCreators(){
  const board=profiles.filter(p=>!p.hidden).map(p=>({p,views:posts.some(x=>x.creator_id===p.id&&x.views!=null)?userViews(p.id):null,add:added[p.id]||0,use:used[p.id]||0})).sort((a,b)=>(b.views??-1)-(a.views??-1)||b.use-a.use||b.add-a.add);
  const anyViews=board.some(x=>x.views!=null);
  let h=installCard()+`<div class="hero" style="display:flex;gap:14px;align-items:center"><button class="avbtn" data-a="editname" aria-label="Change profile photo">${avatar(me,56)}<span class="cam">＋</span></button><div style="flex:1;min-width:0"><div style="font:800 20px Montserrat,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(nameOf(me))}${isAdmin()?'<span class="badge">ADMIN</span>':''}</div><div class="lbl">@${esc(me.username)} · ${fmtN(userViews(me.id))} views · ${used[me.id]||0} scripts used</div></div><button class="btn" data-a="openprof" data-u="${esc(me.username)}" style="height:38px">My page</button></div>
- <h1 style="margin-top:22px">Leaderboard</h1><p class="sub">Ranked by views${anyViews?'':' (scripts used until views are connected)'}</p>
+ <h1 style="margin-top:22px">Leaderboard</h1><p class="sub">Ranked by views${per==='all'?'':' in the last '+PER[per]}${anyViews?'':' (scripts used until views are connected)'}</p>${perBar()}
  <div class="hero"><div class="lbh"><span>Creator</span><span class="n">Views</span><span class="n">Used</span><span class="n">Added</span></div>${board.map((x,i)=>`<div class="lb click" data-a="openprof" data-u="${esc(x.p.username)}" role="button" tabindex="0"><span class="rk ${i<3?'top':''}">${i+1}</span>${avatar(x.p,34)}<span class="who" style="flex:1"><b>${esc(nameOf(x.p))}${x.p.id===me.id?' (you)':''}${x.p.role==='admin'?'<span class="badge">ADMIN</span>':''}</b><small>@${esc(x.p.username)}</small></span><span class="n num">${fmt(x.views)}</span><span class="n num">${x.use}</span><span class="n num">${x.add}</span></div>`).join('')}
  ${anyViews?'':'<div class="soon">Tap anyone to see their posts. Views fill in automatically once linked accounts start tracking.</div>'}</div>
  ${isAdmin()?`<h2>Manage creators (${shown().length})</h2><div class="hero">${shown().filter(p=>p.id!==me.id).map(p=>`<div class="lb">${avatar(p,34)}<span class="who" style="flex:1"><b>${esc(nameOf(p))}${p.role==='admin'?'<span class="badge">ADMIN</span>':''}</b><small>@${esc(p.username)} · joined ${new Date(p.created_at).toLocaleDateString('en-US',{month:'short',year:'numeric'})}</small></span><button class="btn ghost" data-a="role" data-id="${esc(p.id)}" style="height:36px;font-size:13px">${p.role==='admin'?'Remove admin':'Make admin'}</button></div>`).join('')||'<div class="lbl" style="padding:8px 2px">No one else yet. Send them the invite link.</div>'}</div>`:''}`;
@@ -537,7 +547,7 @@ function renderSettings(){
  </div>
  <p class="stitle">Connected accounts</p><div class="set">
   ${accounts.filter(x=>x.creator_id===me.id).map(x=>`<div class="srow" style="cursor:default">${/^https:\/\//.test(x.avatar_url||'')?`<img class="av" src="${esc(x.avatar_url)}" alt="" style="width:32px;height:32px;border-radius:9px">`:`<span class="ic" style="color:${PCOL[x.platform]};font:800 11px Inter">${PLAT[x.platform].slice(0,2).toUpperCase()}</span>`}<span class="tx">${esc(x.display_name||('@'+x.handle))}<small>${PLAT[x.platform]} · ${x.status!=='connected'?'Not connected. Reconnect it':x.last_error?'Sync problem. Try reconnecting':x.synced_at?'Synced '+ago(x.synced_at):'Syncing…'}</small></span><button class="btn ghost" data-a="rmacct" data-id="${esc(x.id)}" style="height:36px">Remove</button></div>`).join('')}
-  ${Object.keys(PLAT).map(k=>`<button class="srow" data-a="connect" data-p="${k}"><span class="ic" style="color:${PCOL[k]};font:800 11px Inter">${PLAT[k].slice(0,2).toUpperCase()}</span><span class="tx">Connect ${PLAT[k]}<small>${!LIVE_PLAT[k]?'Coming next':k==='instagram'?'Log in with Instagram or Facebook. Creator or Business account':'Log in to add an account. Connect as many as you have'}</small></span><span class="chev">›</span></button>`).join('')}
+  ${Object.keys(PLAT).map(k=>`<button class="srow" data-a="connect" data-p="${k}"><span class="ic" style="color:${PCOL[k]};font:800 11px Inter">${PLAT[k].slice(0,2).toUpperCase()}</span><span class="tx">Connect ${PLAT[k]}<small>${!LIVE_PLAT[k]?'Coming next':k==='facebook'?'Log in with Facebook. Tracks videos on Pages you manage':k==='instagram'?'Log in with Instagram or Facebook. Creator or Business account':'Log in to add an account. Connect as many as you have'}</small></span><span class="chev">›</span></button>`).join('')}
   ${accounts.some(x=>x.creator_id===me.id&&x.status==='connected')?`<button class="srow" data-a="syncnow">${ic('<path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/>')}<span class="tx">Refresh views now<small>Views also update automatically every hour</small></span></button>`:''}
   <button class="srow" data-a="openprof" data-u="${esc(me.username)}">${ic('<rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="9" rx="1.5"/><rect x="3" y="15" width="7" height="6" rx="1.5"/><rect x="14" y="15" width="7" height="6" rx="1.5"/>')}<span class="tx">View my page<small>Your posts and views</small></span><span class="chev">›</span></button>
  </div>
@@ -550,7 +560,7 @@ function renderSettings(){
 }
 /* ---------- Connections ---------- */
 const FN=CFG.SUPABASE_URL+'/functions/v1/social';
-const LIVE_PLAT={tiktok:true,instagram:true,facebook:false};
+const LIVE_PLAT={tiktok:true,instagram:true,facebook:true};
 async function callFn(path,body){const {data:{session}}=await sb.auth.getSession();const r=await fetch(FN+path,{method:'POST',headers:{'Content-Type':'application/json',apikey:CFG.SUPABASE_KEY,Authorization:'Bearer '+(session?.access_token||'')},body:JSON.stringify(body||{})});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||'Something went wrong');return j}
 async function connectPlatform(platform,btn){
  if(!LIVE_PLAT[platform])return toast(PLAT[platform]+' connections are coming next');
@@ -570,29 +580,29 @@ function renderProfile(){
  if(!u){$('#main').innerHTML=`<button class="btn ghost" data-a="back">‹ Back</button><div class="empty"><b>${ready?'Creator not found':'Loading…'}</b></div>`;return}
  const mine=u.id===me.id,canEdit=mine||isAdmin();
  const accts=accounts.filter(a=>a.creator_id===u.id),uposts=posts.filter(x=>x.creator_id===u.id);
- const tv=uposts.reduce((s,x)=>s+(Number(x.views)||0),0);
+ const tv=uposts.reduce((s,x)=>s+(vOf(x)||0),0);
  const pa=accts.filter(a=>a.platform===pv.plat);
  if(pv.acct!=='all'&&!pa.some(a=>a.id===pv.acct))pv.acct='all';
  let list=uposts.filter(x=>x.platform===pv.plat&&(pv.acct==='all'||x.account_id===pv.acct)&&x.category===pv.cat);
- list=list.slice().sort((a,b)=>pv.sort==='top'?(Number(b.views)||0)-(Number(a.views)||0):(new Date(b.posted_at||b.created_at)-new Date(a.posted_at||a.created_at)));
+ list=list.slice().sort((a,b)=>pv.sort==='top'?(vOf(b)||0)-(vOf(a)||0):(new Date(b.posted_at||b.created_at)-new Date(a.posted_at||a.created_at)));
  const need=mine?uposts.filter(x=>x.category&&!x.script_id).length:0;
  let h=`<button class="btn ghost" data-a="back" style="margin:-6px 0 4px -10px">‹ Back</button>
  <div class="phead">${avatar(u,72)}<div style="flex:1;min-width:0"><div style="font:800 22px Montserrat,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(nameOf(u))}${u.role==='admin'?'<span class="badge">ADMIN</span>':''}</div><div class="lbl">@${esc(u.username)}</div>
- <div class="pstats"><span><b class="num">${fmtN(uposts.some(x=>x.views!=null)?tv:null)}</b>views</span><span><b class="num">${uposts.length}</b>posts</span><span><b class="num">${accts.length}</b>accounts</span></div></div></div>
+ <div class="pstats"><span><b class="num">${fmtN(uposts.some(x=>x.views!=null)?tv:null)}</b>views${per==='all'?'':' · '+PER[per]}</span><span><b class="num">${uposts.length}</b>posts</span><span><b class="num">${accts.length}</b>accounts</span></div></div></div>
  ${need?`<button class="need" data-a="match"><span style="flex:1"><b>${need} post${need>1?'s':''}</b> need${need>1?'':'s'} a script. Tap to match.</span><span class="chev">›</span></button>`:''}
  <div class="ptabs">${Object.keys(PLAT).map(k=>`<button class="ptab" data-a="plat" data-p="${k}" aria-pressed="${pv.plat===k}">${PLAT[k]}<small>${accts.filter(a=>a.platform===k).length||''}</small></button>`).join('')}</div>
  <div class="achips"><button class="achip" data-a="acct" data-id="all" aria-pressed="${pv.acct==='all'}">All ${PLAT[pv.plat]}</button>${pa.map(a=>`<button class="achip" data-a="acct" data-id="${esc(a.id)}" aria-pressed="${pv.acct===a.id}">@${esc(a.handle)}</button>`).join('')}${mine?`<button class="achip add" data-a="connect" data-p="${pv.plat}">＋ Connect ${PLAT[pv.plat]}</button>`:''}</div>
- <div class="pseg">${Object.entries(PCATS).map(([k,l])=>`<button data-a="pcat" data-c="${k}" aria-pressed="${pv.cat===k}">${l}</button>`).join('')}<button class="srt" data-a="psort">${pv.sort==='new'?'Newest ↓':'Top views ↓'}</button></div>`;
+ ${perBar()}<div class="pseg">${Object.entries(PCATS).map(([k,l])=>`<button data-a="pcat" data-c="${k}" aria-pressed="${pv.cat===k}">${l}</button>`).join('')}<button class="srt" data-a="psort">${pv.sort==='new'?'Newest ↓':'Top views ↓'}</button></div>`;
  if(!pa.length&&!list.length)h+=`<div class="empty"><b>No ${PLAT[pv.plat]} accounts linked</b>${mine?'Connect one above. Your #kalshi, #fomo, #ww3 and #war videos show up here automatically.':'This creator hasn’t connected one yet.'}</div>`;
  else if(!list.length)h+=`<div class="empty"><b>No ${PCATS[pv.cat]} posts yet</b>${'Videos with '+(pv.cat==='political'?'#ww3 or #war':'#'+pv.cat)+' in the caption show up here automatically.'}</div>`;
- else h+=`<div class="pgrid">${list.map(x=>`<button class="pt" data-a="post" data-id="${esc(x.id)}" aria-label="${esc((x.caption||'Post').slice(0,80))}, ${fmtN(x.views)} views${x.script_id?'':', no script yet'}">${/^https:\/\//.test(x.cover_url||'')?`<img src="${esc(x.cover_url)}" alt="" loading="lazy" referrerpolicy="no-referrer">`:`<span class="ph">${PLAT[x.platform]}</span>`}<span class="shade"></span>${x.script_id?'':'<span class="dot-un" title="No script yet"></span>'}<span class="pv num"><svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>${fmtN(x.views)}</span></button>`).join('')}</div>`;
+ else h+=`<div class="pgrid">${list.map(x=>`<button class="pt" data-a="post" data-id="${esc(x.id)}" aria-label="${esc((x.caption||'Post').slice(0,80))}, ${fmtN(vOf(x))} views${x.script_id?'':', no script yet'}">${/^https:\/\//.test(x.cover_url||'')?`<img src="${esc(x.cover_url)}" alt="" loading="lazy" referrerpolicy="no-referrer">`:`<span class="ph">${PLAT[x.platform]}</span>`}<span class="shade"></span>${x.script_id?'':'<span class="dot-un" title="No script yet"></span>'}<span class="pv num"><svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>${fmtN(vOf(x))}</span></button>`).join('')}</div>`;
  $('#main').innerHTML=h;
 }
 function postSheet(po){
  if(!po)return;
  const cur=po.script_id&&scripts.find(s=>s.id===po.script_id);
  openSheet(`<h2>${cur?'Linked script':'Which script was this?'}</h2>${cur?`<button class="btn full" id="gos" style="margin-bottom:12px">Open “${esc(cur.title||'Untitled')}” ›</button>`:''}<form id="pf2">
- <div style="display:flex;gap:12px;align-items:center;margin-bottom:6px">${/^https:\/\//.test(po.cover_url||'')?`<img src="${esc(po.cover_url)}" alt="" referrerpolicy="no-referrer" style="width:64px;aspect-ratio:9/16;object-fit:cover;border-radius:10px;flex:none">`:''}<div style="min-width:0"><div style="font-size:14px;color:#d6d6de;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden">${esc(po.caption||'No caption')}</div><div class="hint">${PLAT[po.platform]} · ▶ ${fmtN(po.views)} views${/^https:\/\//.test(po.url||'')?` · <a href="${esc(po.url)}" target="_blank" rel="noopener" style="color:#fff">Open ↗</a>`:''}</div></div></div>
+ <div style="display:flex;gap:12px;align-items:center;margin-bottom:6px">${/^https:\/\//.test(po.cover_url||'')?`<img src="${esc(po.cover_url)}" alt="" referrerpolicy="no-referrer" style="width:64px;aspect-ratio:9/16;object-fit:cover;border-radius:10px;flex:none">`:''}<div style="min-width:0"><div style="font-size:14px;color:#d6d6de;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden">${esc(po.caption||'No caption')}</div><div class="hint">${PLAT[po.platform]} · ▶ ${fmtN(vOf(po))} views${/^https:\/\//.test(po.url||'')?` · <a href="${esc(po.url)}" target="_blank" rel="noopener" style="color:#fff">Open ↗</a>`:''}</div></div></div>
  <span class="lab">Category</span>${seg('mc',Object.entries(PCATS),po.category||pv.cat)}
  <label for="ms">Script</label><select class="f" id="ms"></select>
  <div class="err" id="me2"></div>
@@ -632,7 +642,7 @@ $('#vx').onclick=closeViewer;
 async function loadProfiles(){const {data}=await sb.from('profiles').select('*').order('created_at');if(data){profiles=data;me=profiles.find(p=>p.id===me?.id)||me}render()}
 async function loadScripts(){const {data}=await sb.from('scripts').select('*').order('created_at',{ascending:false}).limit(1000);if(data)scripts=data;render()}
 async function loadAccounts(){const {data}=await sb.from('social_accounts').select('*').order('created_at').limit(2000);if(data)accounts=data;render()}
-async function loadPosts(){const {data}=await sb.from('posts').select('*').order('posted_at',{ascending:false,nullsFirst:false}).limit(10000);if(data)posts=data;render()}
+async function loadPosts(){const {data}=await sb.from('posts').select('*').order('posted_at',{ascending:false,nullsFirst:false}).limit(10000);if(data)posts=data;if(per!=='all')await loadGains();render()}
 async function loadUses(){const {data}=await sb.from('script_uses').select('*').limit(20000);if(data)uses=data;render()}
 async function loadPnl(){const {data}=await sb.from('pnl_entries').select('*').order('day').limit(10000);if(data)pnl=data;render();sheetRefresh?.()}
 let chan=null;
