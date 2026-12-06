@@ -124,3 +124,45 @@ create policy "media admin upload" on storage.objects for insert to authenticate
 drop policy if exists "media admin delete" on storage.objects;
 create policy "media admin delete" on storage.objects for delete to authenticated
   using (bucket_id = 'media' and public.is_admin());
+
+-- ---------- Table access for signed-in users (rules above still apply) ----------
+grant usage on schema public to authenticated;
+grant select on public.profiles to authenticated;
+grant update (display_name) on public.profiles to authenticated;
+grant select, insert, update, delete on public.scripts to authenticated;
+grant select, insert, update, delete on public.pnl_entries to authenticated;
+
+-- ---------- Profile pictures ----------
+alter table public.profiles add column if not exists avatar_url text;
+grant update (display_name, avatar_url) on public.profiles to authenticated;
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('avatars', 'avatars', true, 5242880, array['image/jpeg','image/png','image/webp'])
+on conflict (id) do update set public = true, file_size_limit = 5242880;
+drop policy if exists "avatar upload own" on storage.objects;
+create policy "avatar upload own" on storage.objects for insert to authenticated
+  with check (bucket_id = 'avatars' and (storage.foldername(name))[1] = auth.uid()::text);
+drop policy if exists "avatar delete own" on storage.objects;
+create policy "avatar delete own" on storage.objects for delete to authenticated
+  using (bucket_id = 'avatars' and (storage.foldername(name))[1] = auth.uid()::text);
+
+-- ---------- Leaderboard: scripts used + views ----------
+-- Scripts used by each creator (one mark per script per creator)
+create table if not exists public.script_uses (
+  script_id uuid not null references public.scripts(id) on delete cascade,
+  creator_id uuid not null references public.profiles(id) on delete cascade default auth.uid(),
+  used_at timestamptz not null default now(),
+  primary key (script_id, creator_id)
+);
+alter table public.script_uses enable row level security;
+drop policy if exists "uses read" on public.script_uses;
+create policy "uses read" on public.script_uses for select to authenticated using (true);
+drop policy if exists "uses add own" on public.script_uses;
+create policy "uses add own" on public.script_uses for insert to authenticated with check (creator_id = auth.uid());
+drop policy if exists "uses remove own" on public.script_uses;
+create policy "uses remove own" on public.script_uses for delete to authenticated using (creator_id = auth.uid() or public.is_admin());
+grant select, insert, delete on public.script_uses to authenticated;
+-- Views: filled in later by the connected-accounts tracker (creators can't edit it)
+alter table public.profiles add column if not exists views bigint;
+do $$ begin
+  begin alter publication supabase_realtime add table public.script_uses; exception when duplicate_object then null; end;
+end $$;
