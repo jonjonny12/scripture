@@ -7,9 +7,14 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
-const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-const ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY")!;
-const TT_KEY = Deno.env.get("TIKTOK_CLIENT_KEY") ?? "";
+const pickKey = (dictEnv: string, legacyEnv: string) => {
+  try { const d = JSON.parse(Deno.env.get(dictEnv) ?? "{}"); const v = d.default ?? Object.values(d)[0]; if (v) return String(v); } catch (_) { /* fall back */ }
+  return Deno.env.get(legacyEnv) ?? "";
+};
+const SERVICE_KEY = pickKey("SUPABASE_SECRET_KEYS", "SUPABASE_SERVICE_ROLE_KEY");
+const ANON_KEY = pickKey("SUPABASE_PUBLISHABLE_KEYS", "SUPABASE_ANON_KEY");
+// TikTok sandbox client key (public). The client secret lives in the TIKTOK_CLIENT_SECRET secret.
+const TT_KEY = Deno.env.get("TIKTOK_CLIENT_KEY") ?? "sbawae3es9ynlrywvw";
 const TT_SECRET = Deno.env.get("TIKTOK_CLIENT_SECRET") ?? "";
 const APP_URL = Deno.env.get("APP_URL") ?? "https://scripture-sand.vercel.app";
 const FN_URL = `${SUPABASE_URL}/functions/v1/social`;
