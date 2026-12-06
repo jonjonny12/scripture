@@ -289,22 +289,11 @@ async function autoLink() {
   if (!scripts?.length) return 0;
   const { data: posts } = await admin.from("posts").select("id,caption,category").is("script_id", null).is("link_source", null).in("category", AUTO_CATS).limit(2000);
   const idx = scriptIndex(scripts as Scr[]);
-  // Series hooks: videos that open with the same first two words as one script ("I Cheated …") belong to it.
-  const opener = (t: string) => (t || "").toLowerCase().replace(/#[\w]+/g, " ").replace(/[^a-z0-9\s]/g, " ").split(/\s+/).filter(Boolean).slice(0, 2);
-  const series = new Map<string, string | null>();
-  for (const sc of scripts as Scr[]) {
-    const o = opener(sc.title ?? "");
-    if (o.length < 2 || o.every((w) => STOP.has(w))) continue;
-    const k = sc.cat + "|" + o.join(" ");
-    series.set(k, series.has(k) ? null : sc.id); // null = two scripts share it, so it's not a clear signal
-  }
   let n = 0;
   for (const p of posts ?? []) {
     const b = bestScript(idx, p.caption ?? "", p.category);
-    const sid = series.get(p.category + "|" + opener(p.caption ?? "").join(" ")) ?? null;
-    const pick = sid ?? (b && b.score >= 0.55 && b.margin >= 0.25 ? b.id : null);
-    if (pick) {
-      const { error } = await admin.from("posts").update({ script_id: pick, link_source: "auto" }).eq("id", p.id).is("script_id", null);
+    if (b && b.score >= 0.55 && b.margin >= 0.25) {
+      const { error } = await admin.from("posts").update({ script_id: b.id, link_source: "auto" }).eq("id", p.id).is("script_id", null);
       if (!error) n++;
     }
   }
