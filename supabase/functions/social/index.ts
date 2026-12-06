@@ -22,7 +22,8 @@ const FN_URL = `${SUPABASE_URL}/functions/v1/social`;
 const TT_REDIRECT = `${FN_URL}/tiktok-callback`;
 // Meta (Instagram + Facebook Pages) via Facebook Login for Business
 const META_APP_ID = Deno.env.get("META_APP_ID") ?? "860918267115132";
-const META_CONFIG_ID = Deno.env.get("META_CONFIG_ID") ?? "1530838856786155";
+const META_CONFIG_ID = Deno.env.get("META_CONFIG_ID") ?? "1530838856786155"; // Facebook Pages (user token)
+const META_IG_CONFIG_ID = Deno.env.get("META_IG_CONFIG_ID") ?? "1445855117533642"; // Instagram, Unified Login (no Page needed)
 const META_SECRET = Deno.env.get("META_APP_SECRET") ?? "";
 const GV = "v23.0";
 const META_REDIRECT = `${FN_URL}/meta-callback`;
@@ -247,7 +248,7 @@ Deno.serve(async (req) => {
       if (platform !== "tiktok") {
         if (!META_SECRET) return json({ error: "Instagram isn't set up yet" }, 500);
         const url = `https://www.facebook.com/${GV}/dialog/oauth?` + new URLSearchParams({
-          client_id: META_APP_ID, redirect_uri: META_REDIRECT, state, config_id: META_CONFIG_ID,
+          client_id: META_APP_ID, redirect_uri: META_REDIRECT, state, config_id: platform === "instagram" ? META_IG_CONFIG_ID : META_CONFIG_ID,
           response_type: "code", override_default_response_type: "true",
         });
         return json({ url });
@@ -303,34 +304,56 @@ Deno.serve(async (req) => {
         client_id: META_APP_ID, redirect_uri: META_REDIRECT, client_secret: META_SECRET, code,
       })).then((r) => r.json());
       if (!short.access_token) throw new Error("Meta token: " + (short.error?.message || "no token"));
-      const long = await fetch(`https://graph.facebook.com/${GV}/oauth/access_token?` + new URLSearchParams({
-        grant_type: "fb_exchange_token", client_id: META_APP_ID, client_secret: META_SECRET, fb_exchange_token: short.access_token,
-      })).then((r) => r.json());
-      const userToken = long.access_token || short.access_token;
-      const pages = await graph("me/accounts", userToken, {
-        fields: "id,name,access_token,picture{url},instagram_business_account{id,username,profile_picture_url}", limit: "100",
-      });
+      // Each found account: { platform, ext, handle, avatar, token }
+      const found: { platform: string; ext: string; handle: string; avatar: string | null; token: string }[] = [];
+      if (st.platform === "instagram") {
+        // Unified Login: system-user token, no expiry, no Page. Find the Instagram accounts that were shared.
+        const tok = short.access_token as string;
+        let ids: string[] = [];
+        try {
+          const j = await graph("me/assigned_instagram_accounts", tok, { fields: "id,username,profile_picture_url", limit: "100" });
+          for (const x of j.data ?? []) { ids.push(String(x.id)); }
+        } catch (_) { /* try the token's granted targets */ }
+        if (!ids.length) {
+          try {
+            const dbg = await fetch(`https://graph.facebook.com/${GV}/debug_token?` + new URLSearchParams({ input_token: tok, access_token: `${META_APP_ID}|${META_SECRET}` })).then((r) => r.json());
+            for (const g of dbg.data?.granular_scopes ?? []) if (g.scope === "instagram_basic") ids.push(...(g.target_ids ?? []).map(String));
+          } catch (_) { /* nothing */ }
+        }
+        if (!ids.length) {
+          // Older style: Instagram linked to a Page
+          try {
+            const pg = await graph("me/accounts", tok, { fields: "instagram_business_account{id}", limit: "100" });
+            for (const p of pg.data ?? []) if (p.instagram_business_account?.id) ids.push(String(p.instagram_business_account.id));
+          } catch (_) { /* nothing */ }
+        }
+        for (const id of [...new Set(ids)]) {
+          let info: any = {};
+          try { info = await graph(id, tok, { fields: "id,username,profile_picture_url" }); } catch (_) { /* keep id only */ }
+          found.push({ platform: "instagram", ext: id, handle: info.username || "instagram", avatar: info.profile_picture_url ?? null, token: tok });
+        }
+      } else {
+        const long = await fetch(`https://graph.facebook.com/${GV}/oauth/access_token?` + new URLSearchParams({
+          grant_type: "fb_exchange_token", client_id: META_APP_ID, client_secret: META_SECRET, fb_exchange_token: short.access_token,
+        })).then((r) => r.json());
+        const userToken = long.access_token || short.access_token;
+        const pages = await graph("me/accounts", userToken, { fields: "id,name,access_token,picture{url}", limit: "100" });
+        for (const pg of pages.data ?? []) found.push({ platform: "facebook", ext: String(pg.id), handle: pg.name || "facebook", avatar: pg.picture?.data?.url ?? null, token: pg.access_token });
+      }
       let added = 0, taken = 0;
-      for (const pg of pages.data ?? []) {
-        const want = st.platform === "instagram" ? pg.instagram_business_account : pg;
-        if (!want) continue;
-        const ext = String(want.id);
-        const platform = st.platform === "instagram" ? "instagram" : "facebook";
-        const { data: existing } = await admin.from("social_accounts").select("id,creator_id").eq("platform", platform).eq("external_id", ext).maybeSingle();
+      for (const f of found) {
+        const { data: existing } = await admin.from("social_accounts").select("id,creator_id").eq("platform", f.platform).eq("external_id", f.ext).maybeSingle();
         if (existing && existing.creator_id !== st.creator_id) { taken++; continue; }
-        const handle = platform === "instagram" ? (want.username || "instagram") : (pg.name || "facebook");
         const { data: acct, error } = await admin.from("social_accounts").upsert({
-          creator_id: st.creator_id, platform, external_id: ext, handle: handle.slice(0, 60), display_name: handle,
-          avatar_url: platform === "instagram" ? (want.profile_picture_url ?? null) : (pg.picture?.data?.url ?? null),
-          status: "connected", last_error: null,
+          creator_id: st.creator_id, platform: f.platform, external_id: f.ext, handle: f.handle.slice(0, 60), display_name: f.handle,
+          avatar_url: f.avatar, status: "connected", last_error: null,
         }, { onConflict: "platform,external_id" }).select("id,creator_id").single();
         if (error || !acct) continue;
         await admin.from("social_tokens").upsert({
-          account_id: acct.id, access_token: pg.access_token, refresh_token: null, expires_at: null,
-          scope: "meta", updated_at: new Date().toISOString(),
+          account_id: acct.id, access_token: f.token, refresh_token: null, expires_at: null, scope: "meta", updated_at: new Date().toISOString(),
         });
         added++;
-        try { platform === "instagram" ? await syncInstagram(acct, 3) : await syncFacebook(acct); } catch (_) { /* retry hourly */ }
+        try { f.platform === "instagram" ? await syncInstagram(acct, 3) : await syncFacebook(acct); } catch (_) { /* retry hourly */ }
       }
       if (!added) return back(taken ? "taken" : st.platform === "instagram" ? "noig" : "nopage");
       return back(st.platform);
