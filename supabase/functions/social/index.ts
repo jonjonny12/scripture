@@ -250,6 +250,7 @@ Deno.serve(async (req) => {
         const url = `https://www.facebook.com/${GV}/dialog/oauth?` + new URLSearchParams({
           client_id: META_APP_ID, redirect_uri: META_REDIRECT, state, config_id: platform === "instagram" ? META_IG_CONFIG_ID : META_CONFIG_ID,
           response_type: "code", override_default_response_type: "true",
+          ...(platform === "instagram" ? { prompt: "login" } : {}), // always offer "Log in with Instagram"
         });
         return json({ url });
       }
