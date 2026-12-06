@@ -69,13 +69,13 @@ h2{font:800 17px Montserrat,sans-serif;margin:20px 0 10px}
 .pseg button{height:36px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:var(--bg);font-weight:700;font-size:13px;cursor:pointer;color:var(--mute)}
 .pseg button[aria-pressed=true]{background:var(--red);border-color:var(--red);color:#fff}
 .pseg .srt{margin-left:auto;background:none;border:0;color:var(--mute);font-weight:600;padding:0 4px}
-.pgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px;margin:0 -16px}
+.pgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2px;margin:0 -16px}
 .pt{position:relative;aspect-ratio:9/16;background:#17171d;border:0;padding:0;cursor:pointer;overflow:hidden;display:block;width:100%}
 .pt img{width:100%;height:100%;object-fit:cover;display:block}
 .pt .ph{position:absolute;inset:0;display:grid;place-items:center;font:800 12px Montserrat;color:#ffffff55;background:linear-gradient(160deg,#22222b,#121217)}
-.pt .pv{position:absolute;left:6px;bottom:6px;color:#fff;font-size:13px;font-weight:800;text-shadow:0 1px 3px #000}
-.pt .shade{position:absolute;left:0;right:0;bottom:0;height:58%;background:linear-gradient(transparent,#000d 70%);pointer-events:none}
-.pt .pc{position:absolute;left:6px;right:6px;bottom:26px;color:#fff;font-size:11px;line-height:1.3;max-height:2.6em;text-align:left;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;text-shadow:0 1px 2px #000}
+.pt .pv{position:absolute;left:6px;bottom:6px;color:#fff;font-size:13px;font-weight:700;display:flex;align-items:center;gap:3px;text-shadow:0 1px 3px #0008}
+.pt .shade{position:absolute;left:0;right:0;bottom:0;height:34%;background:linear-gradient(transparent,#0009);pointer-events:none}
+.pt .dot-un{position:absolute;top:7px;right:7px;width:9px;height:9px;border-radius:50%;background:var(--red);box-shadow:0 0 0 2px #0006}
 .pt .tag{position:absolute;top:6px;left:6px;font-size:10px;font-weight:800;padding:2px 6px;border-radius:6px;background:#000a;color:#fff}
 .pt .tag.un{background:var(--red)}
 .pt .ed{position:absolute;top:4px;right:4px;width:28px;height:28px;border-radius:50%;border:0;background:#000a;color:#fff;font-size:14px;cursor:pointer}
@@ -318,8 +318,9 @@ async function onMainClick(e){
  if(a==='postedit'){e.stopPropagation();const po=posts.find(x=>x.id===b.dataset.id);return po&&postSheet(po)}
  if(a==='match'){const first=posts.find(x=>x.creator_id===me.id&&x.category&&!x.script_id);return first&&postSheet(first)}
  if(a==='post'){const po=posts.find(x=>x.id===b.dataset.id);if(!po)return;const sc=po.script_id&&scripts.find(x=>x.id===po.script_id);
-  if(sc){focusScript=sc.id;q='';location.hash=sc.cat;return}
-  if(po.creator_id===me.id||isAdmin())return postSheet(po);return toast('Not linked to a script yet')}
+  if(po.creator_id===me.id||isAdmin())return postSheet(po);
+  if(sc){focusScript=sc.id;q='';location.hash=sc.cat;return}return toast('Not linked to a script yet')}
+ if(a==='goscript'){const sc=scripts.find(x=>x.id===b.dataset.id);if(!sc)return;closeSheet();focusScript=sc.id;q='';location.hash=sc.cat;return}
  const card=b.closest('.card');const s=scripts.find(x=>x.id===card?.dataset.id);if(!s)return;
  if(a==='copy')copy((s.title?s.title+'\n\n':'')+(s.body||''));
  if(a==='used'){b.disabled=true;const mine=uses.some(u=>u.script_id===s.id&&u.creator_id===me.id);const {error}=mine?await sb.from('script_uses').delete().eq('script_id',s.id).eq('creator_id',me.id):await sb.from('script_uses').insert({script_id:s.id,creator_id:me.id});if(error){b.disabled=false;return toast('Couldn\u2019t update')}toast(mine?'Unmarked':'Marked as used ✓');return loadUses()}
@@ -535,12 +536,13 @@ function renderProfile(){
  <div class="pseg">${Object.entries(PCATS).map(([k,l])=>`<button data-a="pcat" data-c="${k}" aria-pressed="${pv.cat===k}">${l}</button>`).join('')}<button class="srt" data-a="psort">${pv.sort==='new'?'Newest ↓':'Top views ↓'}</button></div>`;
  if(!pa.length&&!list.length)h+=`<div class="empty"><b>No ${PLAT[pv.plat]} accounts linked</b>${mine?'Connect one above. Your #kalshi and #fomo videos show up here automatically.':'This creator hasn’t connected one yet.'}</div>`;
  else if(!list.length)h+=`<div class="empty"><b>No ${PCATS[pv.cat]} posts yet</b>${pv.cat==='political'?'Political isn’t tracked yet.':'Videos with #'+pv.cat+' in the caption show up here automatically.'}</div>`;
- else h+=`<div class="pgrid">${list.map(x=>{const sc=x.script_id&&scripts.find(s=>s.id===x.script_id);return `<button class="pt" data-a="post" data-id="${esc(x.id)}" aria-label="${esc((x.caption||'Post').slice(0,60))}">${/^https:\/\//.test(x.cover_url||'')?`<img src="${esc(x.cover_url)}" alt="" loading="lazy" referrerpolicy="no-referrer">`:`<span class="ph">${PLAT[x.platform]}</span>`}${sc?`<span class="tag">${esc((sc.title||'Script').slice(0,18))}</span>`:`<span class="tag un">No script</span>`}<span class="shade"></span>${x.caption?`<span class="pc">${esc(x.caption.replace(/\s*#\S+/g,'').trim()||x.caption)}</span>`:''}<span class="pv num">▶ ${fmtN(x.views)}</span>${canEdit?`<span class="ed" data-a="postedit" data-id="${esc(x.id)}" role="button" aria-label="Edit post">⋯</span>`:''}</button>`}).join('')}</div>`;
+ else h+=`<div class="pgrid">${list.map(x=>`<button class="pt" data-a="post" data-id="${esc(x.id)}" aria-label="${esc((x.caption||'Post').slice(0,80))}, ${fmtN(x.views)} views${x.script_id?'':', no script yet'}">${/^https:\/\//.test(x.cover_url||'')?`<img src="${esc(x.cover_url)}" alt="" loading="lazy" referrerpolicy="no-referrer">`:`<span class="ph">${PLAT[x.platform]}</span>`}<span class="shade"></span>${x.script_id?'':'<span class="dot-un" title="No script yet"></span>'}<span class="pv num"><svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>${fmtN(x.views)}</span></button>`).join('')}</div>`;
  $('#main').innerHTML=h;
 }
 function postSheet(po){
  if(!po)return;
- openSheet(`<h2>Which script was this?</h2><form id="pf2">
+ const cur=po.script_id&&scripts.find(s=>s.id===po.script_id);
+ openSheet(`<h2>${cur?'Linked script':'Which script was this?'}</h2>${cur?`<button class="btn full" id="gos" style="margin-bottom:12px">Open “${esc(cur.title||'Untitled')}” ›</button>`:''}<form id="pf2">
  <div style="display:flex;gap:12px;align-items:center;margin-bottom:6px">${/^https:\/\//.test(po.cover_url||'')?`<img src="${esc(po.cover_url)}" alt="" referrerpolicy="no-referrer" style="width:64px;aspect-ratio:9/16;object-fit:cover;border-radius:10px;flex:none">`:''}<div style="min-width:0"><div style="font-size:14px;color:#d6d6de;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden">${esc(po.caption||'No caption')}</div><div class="hint">${PLAT[po.platform]} · ▶ ${fmtN(po.views)} views${/^https:\/\//.test(po.url||'')?` · <a href="${esc(po.url)}" target="_blank" rel="noopener" style="color:#fff">Open ↗</a>`:''}</div></div></div>
  <span class="lab">Category</span>${seg('mc',Object.entries(PCATS),po.category||pv.cat)}
  <label for="ms">Script</label><select class="f" id="ms"></select>
@@ -549,6 +551,7 @@ function postSheet(po){
  const fill=()=>{const c=segVal('mc');$('#ms').innerHTML='<option value="">Not sure yet</option>'+scripts.filter(s=>s.cat===c).map(s=>`<option value="${esc(s.id)}" ${po.script_id===s.id?'selected':''}>${esc(s.title||'Untitled')}</option>`).join('')};
  fill();$('#pf2').addEventListener('click',e=>{if(e.target.closest('.seg button'))setTimeout(fill,0)});
  $('#mx').onclick=closeSheet;
+ if($('#gos'))$('#gos').onclick=()=>{closeSheet();focusScript=cur.id;q='';location.hash=cur.cat};
  $('#pf2').onsubmit=async e=>{e.preventDefault();const row={category:segVal('mc'),script_id:$('#ms').value||null};
   const {error}=await sb.from('posts').update(row).eq('id',po.id);
   if(error){$('#me2').textContent='Couldn’t save. '+error.message;return}
