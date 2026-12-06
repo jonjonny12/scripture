@@ -311,9 +311,9 @@ async function onMainClick(e){
  if(a==='acct'){pv.acct=b.dataset.id;return render()}
  if(a==='pcat'){pv.cat=b.dataset.c;return render()}
  if(a==='psort'){pv.sort=pv.sort==='new'?'top':'new';return render()}
- if(a==='linkacct')return linkAccountSheet(b.dataset.uid||me.id);
- if(a==='rmacct'){if(!b.dataset.armed){b.dataset.armed=1;b.textContent='Remove?';return}const {error}=await sb.from('social_accounts').delete().eq('id',b.dataset.id);toast(error?'Couldn\u2019t remove':'Account removed');return loadAccounts()}
- if(a==='addpost')return postSheet(null,b.dataset.uid);
+ if(a==='connect')return connectPlatform(b.dataset.p,b);
+ if(a==='syncnow'){b.disabled=true;b.querySelector('.tx').firstChild.textContent='Syncing…';await syncMine(true);return render()}
+ if(a==='rmacct'){if(!b.dataset.armed){b.dataset.armed=1;b.textContent='Remove + its posts?';return}const {error}=await sb.from('social_accounts').delete().eq('id',b.dataset.id);toast(error?'Couldn\u2019t remove':'Account removed');return loadAccounts()}
  if(a==='postedit'){e.stopPropagation();const po=posts.find(x=>x.id===b.dataset.id);return po&&postSheet(po)}
  if(a==='match'){const first=posts.find(x=>x.creator_id===me.id&&x.category&&!x.script_id);return first&&postSheet(first)}
  if(a==='post'){const po=posts.find(x=>x.id===b.dataset.id);if(!po)return;const sc=po.script_id&&scripts.find(x=>x.id===po.script_id);
@@ -485,8 +485,9 @@ function renderSettings(){
   <button class="srow" data-a="editname">${ic('<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/>')}<span class="tx">Edit profile<small>Photo and display name</small></span><span class="chev">›</span></button>
  </div>
  <p class="stitle">Connected accounts</p><div class="set">
-  ${accounts.filter(x=>x.creator_id===me.id).map(x=>`<div class="srow" style="cursor:default"><span class="ic" style="color:${PCOL[x.platform]};font:800 11px Inter">${PLAT[x.platform].slice(0,2).toUpperCase()}</span><span class="tx">@${esc(x.handle)}<small>${PLAT[x.platform]} · ${x.status==='connected'?'Tracking':'Waiting for tracking approval'}</small></span><button class="btn ghost" data-a="rmacct" data-id="${esc(x.id)}" style="height:36px">Remove</button></div>`).join('')}
-  <button class="srow" data-a="linkacct">${ic('<path d="M12 5v14M5 12h14"/>')}<span class="tx">Link an account<small>TikTok, Instagram or Facebook. Add as many as you have</small></span><span class="chev">›</span></button>
+  ${accounts.filter(x=>x.creator_id===me.id).map(x=>`<div class="srow" style="cursor:default">${/^https:\/\//.test(x.avatar_url||'')?`<img class="av" src="${esc(x.avatar_url)}" alt="" style="width:32px;height:32px;border-radius:9px">`:`<span class="ic" style="color:${PCOL[x.platform]};font:800 11px Inter">${PLAT[x.platform].slice(0,2).toUpperCase()}</span>`}<span class="tx">${esc(x.display_name||('@'+x.handle))}<small>${PLAT[x.platform]} · ${x.status!=='connected'?'Not connected. Reconnect it':x.last_error?'Sync problem. Try reconnecting':x.synced_at?'Synced '+ago(x.synced_at):'Syncing…'}</small></span><button class="btn ghost" data-a="rmacct" data-id="${esc(x.id)}" style="height:36px">Remove</button></div>`).join('')}
+  ${Object.keys(PLAT).map(k=>`<button class="srow" data-a="connect" data-p="${k}"><span class="ic" style="color:${PCOL[k]};font:800 11px Inter">${PLAT[k].slice(0,2).toUpperCase()}</span><span class="tx">Connect ${PLAT[k]}<small>${LIVE_PLAT[k]?'Log in to add an account. Connect as many as you have':'Coming next'}</small></span><span class="chev">›</span></button>`).join('')}
+  ${accounts.some(x=>x.creator_id===me.id&&x.status==='connected')?`<button class="srow" data-a="syncnow">${ic('<path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/>')}<span class="tx">Refresh views now<small>Views also update automatically every hour</small></span></button>`:''}
   <button class="srow" data-a="openprof" data-u="${esc(me.username)}">${ic('<rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="9" rx="1.5"/><rect x="3" y="15" width="7" height="6" rx="1.5"/><rect x="14" y="15" width="7" height="6" rx="1.5"/>')}<span class="tx">View my page<small>Your posts and views</small></span><span class="chev">›</span></button>
  </div>
  <p class="stitle">Invite</p><div class="set">
@@ -496,6 +497,22 @@ function renderSettings(){
  h+=`<div class="set"><button class="srow danger" data-a="signout">${ic('<path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3"/><path d="M10 17l-5-5 5-5M5 12h11"/>')}<span class="tx">Sign out</span></button></div>`;
  $('#main').innerHTML=h;
 }
+/* ---------- Connections ---------- */
+const FN=CFG.SUPABASE_URL+'/functions/v1/social';
+const LIVE_PLAT={tiktok:true,instagram:false,facebook:false};
+async function callFn(path,body){const {data:{session}}=await sb.auth.getSession();const r=await fetch(FN+path,{method:'POST',headers:{'Content-Type':'application/json',apikey:CFG.SUPABASE_KEY,Authorization:'Bearer '+(session?.access_token||'')},body:JSON.stringify(body||{})});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||'Something went wrong');return j}
+async function connectPlatform(platform,btn){
+ if(!LIVE_PLAT[platform])return toast(PLAT[platform]+' connections are coming next');
+ if(btn){btn.disabled=true}
+ try{const {url}=await callFn('/start',{platform});location.href=url}
+ catch(e){toast(e.message);if(btn)btn.disabled=false}
+}
+let lastSync=0;
+async function syncMine(force){if(!me||(!force&&Date.now()-lastSync<5*60e3))return;lastSync=Date.now();if(!accounts.some(a=>a.creator_id===me.id&&a.status==='connected'))return;try{await callFn('/sync-me');loadPosts();loadAccounts()}catch{}}
+(()=>{const u=new URL(location.href),c=u.searchParams.get('connect');if(!c)return;u.searchParams.delete('connect');history.replaceState(null,'',u.pathname+u.search+u.hash);
+ const M={tiktok:'TikTok connected ✓ Pulling your videos…',cancelled:'Connection cancelled',expired:'That took too long. Try connecting again.',taken:'That account is already linked to another creator',failed:'Couldn’t connect. Try again.'};
+ setTimeout(()=>toast(M[c]||'Done'),1200)})();
+
 /* ---------- Creator page ---------- */
 function renderProfile(){
  const u=profiles.find(p=>p.username===pv.user);
@@ -513,54 +530,28 @@ function renderProfile(){
  <div class="pstats"><span><b class="num">${fmtN(uposts.some(x=>x.views!=null)?tv:null)}</b>views</span><span><b class="num">${uposts.length}</b>posts</span><span><b class="num">${accts.length}</b>accounts</span></div></div></div>
  ${need?`<button class="need" data-a="match"><span style="flex:1"><b>${need} post${need>1?'s':''}</b> need${need>1?'':'s'} a script. Tap to match.</span><span class="chev">›</span></button>`:''}
  <div class="ptabs">${Object.keys(PLAT).map(k=>`<button class="ptab" data-a="plat" data-p="${k}" aria-pressed="${pv.plat===k}">${PLAT[k]}<small>${accts.filter(a=>a.platform===k).length||''}</small></button>`).join('')}</div>
- <div class="achips"><button class="achip" data-a="acct" data-id="all" aria-pressed="${pv.acct==='all'}">All ${PLAT[pv.plat]}</button>${pa.map(a=>`<button class="achip" data-a="acct" data-id="${esc(a.id)}" aria-pressed="${pv.acct===a.id}">@${esc(a.handle)}</button>`).join('')}${canEdit?`<button class="achip add" data-a="linkacct" data-uid="${esc(u.id)}">＋ Link account</button>`:''}</div>
+ <div class="achips"><button class="achip" data-a="acct" data-id="all" aria-pressed="${pv.acct==='all'}">All ${PLAT[pv.plat]}</button>${pa.map(a=>`<button class="achip" data-a="acct" data-id="${esc(a.id)}" aria-pressed="${pv.acct===a.id}">@${esc(a.handle)}</button>`).join('')}${mine?`<button class="achip add" data-a="connect" data-p="${pv.plat}">＋ Connect ${PLAT[pv.plat]}</button>`:''}</div>
  <div class="pseg">${Object.entries(PCATS).map(([k,l])=>`<button data-a="pcat" data-c="${k}" aria-pressed="${pv.cat===k}">${l}</button>`).join('')}<button class="srt" data-a="psort">${pv.sort==='new'?'Newest ↓':'Top views ↓'}</button></div>`;
- if(!pa.length&&!list.length)h+=`<div class="empty"><b>No ${PLAT[pv.plat]} accounts linked</b>${canEdit?'Link one above to start tracking.':'This creator hasn’t linked one yet.'}</div>`;
- else if(!list.length)h+=`<div class="empty"><b>No ${PCATS[pv.cat]} posts yet</b>${pv.cat==='political'?'':'Posts with #'+pv.cat+' on linked accounts show up here once tracking is live.'}</div>`;
+ if(!pa.length&&!list.length)h+=`<div class="empty"><b>No ${PLAT[pv.plat]} accounts linked</b>${mine?'Connect one above. Your #kalshi and #fomo videos show up here automatically.':'This creator hasn’t connected one yet.'}</div>`;
+ else if(!list.length)h+=`<div class="empty"><b>No ${PCATS[pv.cat]} posts yet</b>${pv.cat==='political'?'Political isn’t tracked yet.':'Videos with #'+pv.cat+' in the caption show up here automatically.'}</div>`;
  else h+=`<div class="pgrid">${list.map(x=>{const sc=x.script_id&&scripts.find(s=>s.id===x.script_id);return `<button class="pt" data-a="post" data-id="${esc(x.id)}" aria-label="${esc((x.caption||'Post').slice(0,60))}">${/^https:\/\//.test(x.cover_url||'')?`<img src="${esc(x.cover_url)}" alt="" loading="lazy" referrerpolicy="no-referrer">`:`<span class="ph">${PLAT[x.platform]}</span>`}${sc?`<span class="tag">${esc((sc.title||'Script').slice(0,18))}</span>`:`<span class="tag un">No script</span>`}${x.caption?`<span class="pc">${esc(x.caption)}</span>`:''}<span class="pv num">▶ ${fmtN(x.views)}</span>${canEdit?`<span class="ed" data-a="postedit" data-id="${esc(x.id)}" role="button" aria-label="Edit post">⋯</span>`:''}</button>`}).join('')}</div>`;
- if(canEdit)h+=`<button class="btn full" data-a="addpost" data-uid="${esc(u.id)}" style="margin-top:14px">＋ Add a post by link</button><p class="hint" style="text-align:center">Use this until automatic tracking is approved.</p>`;
  $('#main').innerHTML=h;
 }
-function linkAccountSheet(uid){
- const u=prof(uid)||me;
- openSheet(`<h2>Link an account</h2><form id="lf"><span class="lab">Platform</span>${seg('lp',Object.entries(PLAT),pv.plat)}
- <label for="lh">Username</label><input class="f" id="lh" maxlength="60" autocapitalize="none" spellcheck="false" placeholder="@yourhandle">
- <p class="hint">${uid!==me.id?'Linking for @'+esc(u.username)+'. ':''}You can link as many accounts as you have. Views start tracking once Scripture’s access is approved.</p><div class="err" id="le"></div>
- <div class="row"><button class="btn red" type="submit" style="flex:1">Link account</button><button class="btn" type="button" id="lc">Cancel</button></div></form>`);
- $('#lc').onclick=closeSheet;
- $('#lf').onsubmit=async e=>{e.preventDefault();const handle=$('#lh').value.trim().replace(/^@+/,'').replace(/\s+/g,'');const platform=segVal('lp');
-  if(!/^[A-Za-z0-9._]{1,60}$/.test(handle)){$('#le').textContent='Enter the account’s username, like @jaylen.k';return}
-  const {error}=await sb.from('social_accounts').insert({creator_id:uid,platform,handle:handle.toLowerCase()});
-  if(error){$('#le').textContent=/duplicate|unique/i.test(error.message)?'That account is already linked.':'Couldn’t link. '+error.message;return}
-  closeSheet();toast(PLAT[platform]+' @'+handle+' linked');pv.plat=platform;await loadAccounts()};
-}
-function postSheet(po,uid){
- const owner=po?po.creator_id:(uid||me.id),isNew=!po;
- const plat0=po?.platform||pv.plat,cat0=po?.category||pv.cat;
- openSheet(`<h2>${isNew?'Add a post':'Post'}</h2><form id="pf2">
- ${isNew?`<span class="lab">Platform</span>${seg('mp',Object.entries(PLAT),plat0)}<label for="mu">Post link</label><input class="f" id="mu" inputmode="url" placeholder="https://www.tiktok.com/@you/video/…">`:`<p class="hint" style="margin-top:0">${PLAT[po.platform]}${po.url?` · <a href="${esc(po.url)}" target="_blank" rel="noopener" style="color:#fff">Open post ↗</a>`:''}</p>`}
- <label for="ma">Account</label><select class="f" id="ma"></select>
- <span class="lab">Category</span>${seg('mc',Object.entries(PCATS),cat0)}
- <label for="ms">Which script?</label><select class="f" id="ms"></select>
- <label for="mv">Views</label><input class="f num" id="mv" inputmode="numeric" placeholder="e.g. 12400" value="${po?.views??''}"><p class="hint">Updates automatically once tracking is live.</p>
- <label for="mcap">Caption (optional)</label><input class="f" id="mcap" maxlength="300" value="${esc(po?.caption||'')}">
+function postSheet(po){
+ if(!po)return;
+ openSheet(`<h2>Which script was this?</h2><form id="pf2">
+ <div style="display:flex;gap:12px;align-items:center;margin-bottom:6px">${/^https:\/\//.test(po.cover_url||'')?`<img src="${esc(po.cover_url)}" alt="" referrerpolicy="no-referrer" style="width:64px;aspect-ratio:9/16;object-fit:cover;border-radius:10px;flex:none">`:''}<div style="min-width:0"><div style="font-size:14px;color:#d6d6de;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden">${esc(po.caption||'No caption')}</div><div class="hint">${PLAT[po.platform]} · ▶ ${fmtN(po.views)} views${/^https:\/\//.test(po.url||'')?` · <a href="${esc(po.url)}" target="_blank" rel="noopener" style="color:#fff">Open ↗</a>`:''}</div></div></div>
+ <span class="lab">Category</span>${seg('mc',Object.entries(PCATS),po.category||pv.cat)}
+ <label for="ms">Script</label><select class="f" id="ms"></select>
  <div class="err" id="me2"></div>
- <div class="row"><button class="btn red" type="submit" style="flex:1">Save</button>${isNew?'':'<button class="btn warn" type="button" id="mdel">Delete</button>'}<button class="btn" type="button" id="mx">Cancel</button></div></form>`);
- const fill=()=>{const p=isNew?segVal('mp'):po.platform,c=segVal('mc');
-  $('#ma').innerHTML='<option value="">Not set</option>'+accounts.filter(a=>a.creator_id===owner&&a.platform===p).map(a=>`<option value="${esc(a.id)}" ${po?.account_id===a.id?'selected':''}>@${esc(a.handle)}</option>`).join('');
-  $('#ms').innerHTML='<option value="">Not sure yet</option>'+scripts.filter(s=>s.cat===c).map(s=>`<option value="${esc(s.id)}" ${po?.script_id===s.id?'selected':''}>${esc(s.title||'Untitled')}</option>`).join('')};
+ <div class="row"><button class="btn red" type="submit" style="flex:1">Save</button><button class="btn" type="button" id="mx">Cancel</button></div></form>`);
+ const fill=()=>{const c=segVal('mc');$('#ms').innerHTML='<option value="">Not sure yet</option>'+scripts.filter(s=>s.cat===c).map(s=>`<option value="${esc(s.id)}" ${po.script_id===s.id?'selected':''}>${esc(s.title||'Untitled')}</option>`).join('')};
  fill();$('#pf2').addEventListener('click',e=>{if(e.target.closest('.seg button'))setTimeout(fill,0)});
  $('#mx').onclick=closeSheet;
- if($('#mdel'))$('#mdel').onclick=async ev=>{const b=ev.currentTarget;if(!b.dataset.armed){b.dataset.armed=1;b.textContent='Confirm';return}const {error}=await sb.from('posts').delete().eq('id',po.id);if(error){$('#me2').textContent='Couldn’t delete.';return}closeSheet();toast('Post removed');loadPosts()};
- $('#pf2').onsubmit=async e=>{e.preventDefault();const vRaw=$('#mv').value.replace(/[,\s]/g,''),views=vRaw===''?null:parseInt(vRaw,10);
-  if(vRaw!==''&&(isNaN(views)||views<0)){$('#me2').textContent='Views must be a number.';return}
-  const row={account_id:$('#ma').value||null,category:segVal('mc'),script_id:$('#ms').value||null,views,caption:$('#mcap').value.trim()||null};
-  let error;
-  if(isNew){const url=$('#mu').value.trim();if(!/^https:\/\/\S+$/.test(url)){$('#me2').textContent='Paste the full post link (starts with https://).';return}
-   ({error}=await sb.from('posts').insert({...row,creator_id:owner,platform:segVal('mp'),url,posted_at:new Date().toISOString()}))}
-  else ({error}=await sb.from('posts').update(row).eq('id',po.id));
-  if(error){$('#me2').textContent=/duplicate|unique/i.test(error.message)?'That post is already added.':'Couldn’t save. '+error.message;return}
-  closeSheet();toast(row.script_id?'Post linked to script':'Post saved');pv.cat=row.category;loadPosts()};
+ $('#pf2').onsubmit=async e=>{e.preventDefault();const row={category:segVal('mc'),script_id:$('#ms').value||null};
+  const {error}=await sb.from('posts').update(row).eq('id',po.id);
+  if(error){$('#me2').textContent='Couldn’t save. '+error.message;return}
+  closeSheet();toast(row.script_id?'Linked to script ✓':'Saved');pv.cat=row.category;loadPosts()};
 }
 
 /* ---------- Viewer + save ---------- */
@@ -598,11 +589,11 @@ async function start(session){
  if(!p){await new Promise(r=>setTimeout(r,800));({data:p}=await sb.from('profiles').select('*').eq('id',uid).maybeSingle())}
  if(!p){$('#app').innerHTML='<div class="auth"><span class="logo">scripture</span><p class="tag">Your profile is missing. The admin needs to run setup.sql in Supabase.</p><button class="btn" id="so">Sign out</button></div>';$('#so').onclick=()=>sb.auth.signOut();return}
  me=p;shell();route();
- await Promise.all([loadProfiles(),loadScripts(),loadPnl(),loadUses(),loadAccounts(),loadPosts()]);ready=true;render();
+ await Promise.all([loadProfiles(),loadScripts(),loadPnl(),loadUses(),loadAccounts(),loadPosts()]);ready=true;render();syncMine();
  const t={};const later=(n,f)=>{clearTimeout(t[n]);t[n]=setTimeout(f,250)};
  chan=sb.channel('live').on('postgres_changes',{event:'*',schema:'public',table:'scripts'},()=>later('s',loadScripts)).on('postgres_changes',{event:'*',schema:'public',table:'pnl_entries'},()=>later('p',loadPnl)).on('postgres_changes',{event:'*',schema:'public',table:'profiles'},()=>later('u',loadProfiles)).on('postgres_changes',{event:'*',schema:'public',table:'script_uses'},()=>later('x',loadUses)).on('postgres_changes',{event:'*',schema:'public',table:'posts'},()=>later('o',loadPosts)).on('postgres_changes',{event:'*',schema:'public',table:'social_accounts'},()=>later('a',loadAccounts)).subscribe();
 }
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&me&&ready){loadScripts();loadPnl();loadProfiles();loadUses();loadAccounts();loadPosts()}});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&me&&ready){loadScripts();loadPnl();loadProfiles();loadUses();loadAccounts();loadPosts();syncMine()}});
 let started=null;
 sb.auth.onAuthStateChange((ev,session)=>{
  if(session&&started!==session.user.id){started=session.user.id;setTimeout(()=>start(session),0)}
