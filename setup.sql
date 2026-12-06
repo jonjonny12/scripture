@@ -1,0 +1,126 @@
+-- Scripture: database setup
+-- Paste this whole file into Supabase → SQL Editor → New query → Run.
+-- Safe to run more than once.
+
+-- ---------- Profiles (one per account) ----------
+create table if not exists public.profiles (
+  id uuid primary key references auth.users(id) on delete cascade,
+  username text unique not null check (username ~ '^[a-z0-9_]{3,20}$'),
+  display_name text,
+  role text not null default 'creator' check (role in ('admin','creator')),
+  created_at timestamptz not null default now()
+);
+
+-- Who is an admin? (used by the rules below)
+create or replace function public.is_admin() returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.profiles where id = auth.uid() and role = 'admin');
+$$;
+
+-- When someone signs up, make their profile. The very first account becomes the admin.
+create or replace function public.handle_new_user() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  insert into public.profiles (id, username, display_name, role)
+  values (
+    new.id,
+    lower(new.raw_user_meta_data->>'username'),
+    coalesce(new.raw_user_meta_data->>'display_name', new.raw_user_meta_data->>'username'),
+    case when exists (select 1 from public.profiles where role = 'admin') then 'creator' else 'admin' end
+  );
+  return new;
+end $$;
+
+drop trigger if exists on_auth_user_created on auth.users;
+create trigger on_auth_user_created after insert on auth.users
+  for each row execute function public.handle_new_user();
+
+-- Lets the sign-up screen check if a username is free (without exposing anything else)
+create or replace function public.username_taken(u text) returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.profiles where username = lower(u));
+$$;
+grant execute on function public.username_taken(text) to anon, authenticated;
+
+alter table public.profiles enable row level security;
+drop policy if exists "profiles read" on public.profiles;
+create policy "profiles read" on public.profiles for select to authenticated using (true);
+drop policy if exists "profiles update own" on public.profiles;
+create policy "profiles update own" on public.profiles for update to authenticated
+  using (id = auth.uid() or public.is_admin()) with check (id = auth.uid() or public.is_admin());
+-- People can only change their display name themselves (not their role or username)
+revoke update on public.profiles from authenticated;
+grant update (display_name) on public.profiles to authenticated;
+
+-- Admin can promote/demote people
+create or replace function public.set_role(target uuid, new_role text) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if not public.is_admin() then raise exception 'Only admins can change roles'; end if;
+  if new_role not in ('admin','creator') then raise exception 'Bad role'; end if;
+  update public.profiles set role = new_role where id = target;
+end $$;
+grant execute on function public.set_role(uuid, text) to authenticated;
+
+-- ---------- Scripts ----------
+create table if not exists public.scripts (
+  id uuid primary key default gen_random_uuid(),
+  cat text not null check (cat in ('kalshi','fomo','political')),
+  title text,
+  body text,
+  media jsonb not null default '[]'::jsonb,
+  created_by uuid references public.profiles(id) on delete set null default auth.uid(),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz
+);
+alter table public.scripts enable row level security;
+drop policy if exists "scripts read" on public.scripts;
+create policy "scripts read" on public.scripts for select to authenticated using (true);
+drop policy if exists "scripts admin write" on public.scripts;
+create policy "scripts admin write" on public.scripts for all to authenticated
+  using (public.is_admin()) with check (public.is_admin());
+
+-- ---------- PnL (fees / CPA) ----------
+create table if not exists public.pnl_entries (
+  id uuid primary key default gen_random_uuid(),
+  day date not null,
+  source text not null check (char_length(source) between 1 and 40),
+  amount numeric(12,2) not null check (amount >= 0),
+  note text,
+  creator_id uuid not null references public.profiles(id) on delete cascade default auth.uid(),
+  created_at timestamptz not null default now()
+);
+create index if not exists pnl_day_idx on public.pnl_entries(day);
+alter table public.pnl_entries enable row level security;
+-- Everyone signed in can read (for the leaderboard)
+drop policy if exists "pnl read" on public.pnl_entries;
+create policy "pnl read" on public.pnl_entries for select to authenticated using (true);
+-- Creators add/remove their own entries; the admin can do anyone's
+drop policy if exists "pnl insert" on public.pnl_entries;
+create policy "pnl insert" on public.pnl_entries for insert to authenticated
+  with check (creator_id = auth.uid() or public.is_admin());
+drop policy if exists "pnl update" on public.pnl_entries;
+create policy "pnl update" on public.pnl_entries for update to authenticated
+  using (creator_id = auth.uid() or public.is_admin()) with check (creator_id = auth.uid() or public.is_admin());
+drop policy if exists "pnl delete" on public.pnl_entries;
+create policy "pnl delete" on public.pnl_entries for delete to authenticated
+  using (creator_id = auth.uid() or public.is_admin());
+
+-- ---------- Live updates ----------
+do $$ begin
+  begin alter publication supabase_realtime add table public.scripts; exception when duplicate_object then null; end;
+  begin alter publication supabase_realtime add table public.pnl_entries; exception when duplicate_object then null; end;
+  begin alter publication supabase_realtime add table public.profiles; exception when duplicate_object then null; end;
+end $$;
+
+-- ---------- Photo / video storage (original quality, 50 MB per file) ----------
+insert into storage.buckets (id, name, public, file_size_limit)
+values ('media', 'media', true, 52428800)
+on conflict (id) do update set public = true, file_size_limit = 52428800;
+
+drop policy if exists "media admin upload" on storage.objects;
+create policy "media admin upload" on storage.objects for insert to authenticated
+  with check (bucket_id = 'media' and public.is_admin());
+drop policy if exists "media admin delete" on storage.objects;
+create policy "media admin delete" on storage.objects for delete to authenticated
+  using (bucket_id = 'media' and public.is_admin());
