@@ -283,3 +283,18 @@ alter default privileges in schema public grant all on tables to service_role;
 
 -- Hidden accounts (e.g. the admin account) don't appear in lists or the leaderboard
 alter table public.profiles add column if not exists hidden boolean not null default false;
+
+-- Everyone can add scripts; creators edit/delete only their own (admins can edit any)
+drop policy if exists "scripts admin write" on public.scripts;
+drop policy if exists "scripts insert" on public.scripts;
+create policy "scripts insert" on public.scripts for insert to authenticated with check (created_by = auth.uid());
+drop policy if exists "scripts update own" on public.scripts;
+create policy "scripts update own" on public.scripts for update to authenticated using (created_by = auth.uid() or public.is_admin()) with check (created_by = auth.uid() or public.is_admin());
+drop policy if exists "scripts delete own" on public.scripts;
+create policy "scripts delete own" on public.scripts for delete to authenticated using (created_by = auth.uid() or public.is_admin());
+drop policy if exists "media admin upload" on storage.objects;
+drop policy if exists "media upload" on storage.objects;
+create policy "media upload" on storage.objects for insert to authenticated with check (bucket_id = 'media');
+drop policy if exists "media admin delete" on storage.objects;
+drop policy if exists "media delete own" on storage.objects;
+create policy "media delete own" on storage.objects for delete to authenticated using (bucket_id = 'media' and (owner = auth.uid() or public.is_admin()));
