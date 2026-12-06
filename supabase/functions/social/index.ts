@@ -5,7 +5,10 @@
 //   GET  /meta-callback   ?code&state            (Facebook/Instagram login redirects here)
 //   POST /sync-me                                (signed-in user; refresh their own accounts)
 //   POST /sync                                   (hourly job; refreshes every account)
+//   POST /upload-url      { name, type, size } -> { put, url, key }  (signed-in user; big videos go straight to Cloudflare R2)
+//   POST /upload-delete   { keys }                                     (signed-in user; removes their own R2 files)
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { AwsClient } from "npm:aws4fetch@1.0.20";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const pickKey = (dictEnv: string, legacyEnv: string) => {
@@ -27,6 +30,17 @@ const META_IG_CONFIG_ID = Deno.env.get("META_IG_CONFIG_ID") ?? "1445855117533642
 const META_SECRET = Deno.env.get("META_APP_SECRET") ?? "";
 const GV = "v23.0";
 const META_REDIRECT = `${FN_URL}/meta-callback`;
+// Cloudflare R2 (large material videos). Keys live in Supabase secrets.
+const R2_ACCOUNT = Deno.env.get("R2_ACCOUNT_ID") ?? "";
+const R2_BUCKET = Deno.env.get("R2_BUCKET") ?? "scripture-media";
+const R2_PUBLIC = (Deno.env.get("R2_PUBLIC_URL") ?? "").replace(/\/$/, "");
+const R2_MAX = 4 * 1024 ** 3; // 4 GB per file
+const r2 = () => {
+  const id = Deno.env.get("R2_ACCESS_KEY_ID"), secret = Deno.env.get("R2_SECRET_ACCESS_KEY");
+  if (!R2_ACCOUNT || !id || !secret || !R2_PUBLIC) return null;
+  return new AwsClient({ accessKeyId: id, secretAccessKey: secret, service: "s3", region: "auto" });
+};
+const r2Obj = (key: string) => `https://${R2_ACCOUNT}.r2.cloudflarestorage.com/${R2_BUCKET}/${key.split("/").map(encodeURIComponent).join("/")}`;
 
 const admin = createClient(SUPABASE_URL, SERVICE_KEY, { auth: { persistSession: false } });
 const cors = {
@@ -364,6 +378,38 @@ Deno.serve(async (req) => {
       const user = await userFrom(req);
       if (!user) return json({ error: "Sign in again" }, 401);
       return json({ result: await syncAccounts({ creator_id: user.id }, 10) });
+    }
+
+    if (path === "/upload-url" && req.method === "POST") {
+      const user = await userFrom(req);
+      if (!user) return json({ error: "Sign in again" }, 401);
+      const c = r2();
+      if (!c) return json({ error: "Large uploads aren't set up yet" }, 500);
+      const { name = "", type = "", size = 0 } = await req.json().catch(() => ({}));
+      if (!/^(video|image)\//.test(type)) return json({ error: "Only photos and videos" }, 400);
+      if (!(size > 0) || size > R2_MAX) return json({ error: "Files can be up to 4 GB" }, 400);
+      const ext = (String(name).split(".").pop() || "").toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 5) || (type.startsWith("video") ? "mp4" : "jpg");
+      const key = `${user.id}/${Date.now()}-${crypto.randomUUID().slice(0, 8)}.${ext}`;
+      const u = new URL(r2Obj(key));
+      u.searchParams.set("X-Amz-Expires", "3600");
+      const signed = await c.sign(new Request(u, { method: "PUT", headers: { "Content-Type": type } }), { aws: { signQuery: true } });
+      return json({ put: signed.url, key, url: `${R2_PUBLIC}/${key}` });
+    }
+
+    if (path === "/upload-delete" && req.method === "POST") {
+      const user = await userFrom(req);
+      if (!user) return json({ error: "Sign in again" }, 401);
+      const c = r2();
+      if (!c) return json({ ok: true });
+      const { keys = [] } = await req.json().catch(() => ({}));
+      const { data: prof } = await admin.from("profiles").select("role").eq("id", user.id).maybeSingle();
+      const isAdm = prof?.role === "admin";
+      for (const k of (Array.isArray(keys) ? keys : []).slice(0, 50)) {
+        if (typeof k !== "string" || k.includes("..")) continue;
+        if (!isAdm && !k.startsWith(user.id + "/")) continue;
+        await c.fetch(r2Obj(k), { method: "DELETE" }).catch(() => {});
+      }
+      return json({ ok: true });
     }
 
     if (path === "/sync") {

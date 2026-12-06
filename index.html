@@ -209,7 +209,11 @@ const BLURB={kalshi:'Prediction-market scripts',fomo:'Urgency and hype scripts',
 const PAL=['#22c55e','#f5a524','#7c8cff','#e879f9','#38bdf8','#fb7185','#a3e635'];
 const AVC=['#fe2c55','#7c3aed','#0ea5e9','#f59e0b','#10b981','#ec4899','#6366f1','#14b8a6'];
 const MON=['January','February','March','April','May','June','July','August','September','October','November','December'];
-const MAXB=50*1024*1024;
+const MAXB=50*1024*1024,MAXR2=4*1024**3;
+// Big files (over 50 MB) go straight from the phone to Cloudflare R2 with a one-time upload link from the function.
+function putR2(url,f,ty,onp){return new Promise((res,rej)=>{const x=new XMLHttpRequest();x.open('PUT',url);x.setRequestHeader('Content-Type',ty);x.upload.onprogress=e=>e.lengthComputable&&onp(e.loaded/e.total);x.onload=()=>x.status<300?res():rej(new Error('Upload failed ('+x.status+')'));x.onerror=()=>rej(new Error('Upload interrupted. Check your connection.'));x.send(f)})}
+async function bigUpload(f,onp){const ty=f.type||(/\.(jpe?g|png|heic|webp)$/i.test(f.name)?'image/jpeg':'video/mp4');let last;for(let t=0;t<3;t++){try{const {put,key,url}=await callFn('/upload-url',{name:f.name,type:ty,size:f.size});await putR2(put,f,ty,onp);return {key,url}}catch(e){last=e;if(/set up|up to|Only/.test(e.message))break}}throw last}
+function dropMedia(list){const sbp=list.filter(a=>a.path&&!a.r2).map(a=>a.path),r=list.filter(a=>a.r2).map(a=>a.path);if(sbp.length)sb.storage.from('media').remove(sbp);if(r.length)callFn('/upload-delete',{keys:r}).catch(()=>{})}
 const EMAIL_DOMAIN='users.scripture.app';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -365,7 +369,7 @@ async function onMainClick(e){
  if(a==='more'){const bd=card.querySelector('.body');bd.classList.toggle('open');b.textContent=bd.classList.contains('open')?'Show less':'Show all'}
  if(a==='edit')scriptSheet(s);
  if(a==='del'){
-  if(b.dataset.armed){const {error}=await sb.from('scripts').delete().eq('id',s.id);if(error)return toast('Couldn’t delete');const paths=(s.media||[]).map(x=>x.path).filter(Boolean);if(paths.length)await sb.storage.from('media').remove(paths);toast('Deleted');loadScripts()}
+  if(b.dataset.armed){const {error}=await sb.from('scripts').delete().eq('id',s.id);if(error)return toast('Couldn’t delete');dropMedia(s.media||[]);toast('Deleted');loadScripts()}
   else{b.dataset.armed=1;b.textContent='Tap to confirm';b.classList.add('warn');setTimeout(()=>{if(b.isConnected){delete b.dataset.armed;b.textContent='Delete';b.classList.remove('warn')}},3000)}
  }
 }
@@ -407,7 +411,7 @@ function scriptSheet(s){
  openSheet(`<h2>${s?'Edit script':'New script'}</h2><form id="sf">
  <span class="lab">Category</span>${seg('cat',Object.entries(CATS),s?.cat||(view in CATS?view:'kalshi'))}
  <span class="lab">Photos and videos</span><label class="pick"><input type="file" id="mfile" multiple accept="image/*,video/*"><span>＋ Add photos or videos</span></label>
- <div class="strip" id="att"></div><p class="hint">Uploaded as the original file, full quality. Up to 50 MB each.</p>
+ <div class="strip" id="att"></div><p class="hint">Uploaded as the original file, full quality. Long videos are fine.</p>
  <label for="st">Title</label><input class="f" id="st" maxlength="120" placeholder="e.g. Election night odds hook" value="${esc(s?.title||'')}">
  <label for="sbx">Script</label><textarea class="f" id="sbx" placeholder="Paste or type the script…">${esc(s?.body||'')}</textarea>
  <div class="err" id="se"></div>
@@ -415,7 +419,7 @@ function scriptSheet(s){
  const drawAtt=()=>{$('#att').innerHTML=[...keep.map((a,i)=>({k:'keep',i,kind:a.kind,u:a.url})),...add.map((a,i)=>({k:'add',i,kind:a.kind,u:a.url}))].map(x=>`<div class="th" style="cursor:default">${x.kind==='video'?`<video src="${esc(x.u)}#t=0.1" muted playsinline preload="metadata"></video><span class="b">▶</span>`:`<img src="${esc(x.u)}" alt="">`}<button type="button" class="rm" data-k="${x.k}" data-i="${x.i}" aria-label="Remove">✕</button></div>`).join('')};
  drawAtt();
  $('#att').onclick=e=>{const r=e.target.closest('.rm');if(!r)return;if(r.dataset.k==='keep')keep.splice(+r.dataset.i,1);else add.splice(+r.dataset.i,1);drawAtt()};
- $('#mfile').onchange=e=>{const big=[];for(const f of e.target.files){if(f.size>MAXB){big.push(f.name);continue}const url=URL.createObjectURL(f);urls.push(url);add.push({file:f,url,kind:f.type.startsWith('video')?'video':'image'})}e.target.value='';$('#se').textContent=big.length?'Over 50 MB, skipped: '+big.join(', '):'';drawAtt()};
+ $('#mfile').onchange=e=>{const big=[];for(const f of e.target.files){if(f.size>MAXR2){big.push(f.name);continue}const url=URL.createObjectURL(f);urls.push(url);add.push({file:f,url,kind:f.type.startsWith('video')?'video':'image'})}e.target.value='';$('#se').textContent=big.length?'Over 4 GB, skipped: '+big.join(', '):'';drawAtt()};
  $('#sc').onclick=closeSheet;
  $('#sf').onsubmit=async e=>{e.preventDefault();const title=$('#st').value.trim(),body=$('#sbx').value.trim(),cat=segVal('cat');
   if(!body&&!keep.length&&!add.length){$('#se').textContent='Add the script text first.';return}
@@ -424,13 +428,15 @@ function scriptSheet(s){
    const up=[];
    for(let i=0;i<add.length;i++){btn.textContent=`Uploading ${i+1} of ${add.length}…`;const f=add[i].file;
     const ext=((f.name||'').split('.').pop()||'').toLowerCase().replace(/[^a-z0-9]/g,'').slice(0,5)||(add[i].kind==='video'?'mp4':'jpg');
+    const meta={kind:add[i].kind,type:f.type||'',name:(f.name||'').slice(0,120),size:f.size};
+    if(f.size>MAXB){const lbl=`Uploading ${i+1} of ${add.length}`;const {key,url}=await bigUpload(f,p=>btn.textContent=`${lbl} · ${Math.round(p*100)}%`);up.push({path:key,url,r2:true,...meta});continue}
     const path=`${Date.now()}-${Math.random().toString(36).slice(2,8)}.${ext}`;
     const {error}=await sb.storage.from('media').upload(path,f,{contentType:f.type||undefined,cacheControl:'31536000',upsert:false});if(error)throw error;
     const url=sb.storage.from('media').getPublicUrl(path).data.publicUrl;
-    up.push({path,url,kind:add[i].kind,type:f.type||'',name:(f.name||'').slice(0,120),size:f.size})}
+    up.push({path,url,...meta})}
    btn.textContent='Saving…';const media=[...keep,...up];
    if(s){const {error}=await sb.from('scripts').update({title,body,cat,media,updated_at:new Date().toISOString()}).eq('id',s.id);if(error)throw error;
-    const gone=(s.media||[]).filter(a=>!keep.includes(a)).map(a=>a.path).filter(Boolean);if(gone.length)await sb.storage.from('media').remove(gone)}
+    dropMedia((s.media||[]).filter(a=>!keep.includes(a)))}
    else{const {error}=await sb.from('scripts').insert({title,body,cat,media});if(error)throw error}
    closeSheet();toast(s?'Saved':'Added to '+CATS[cat]);await loadScripts();if(cat!==view)location.hash=cat;
   }catch(err){$('#se').textContent='Couldn’t save. '+(err?.message||'Try again.');btn.disabled=false;btn.textContent='Try again'}
