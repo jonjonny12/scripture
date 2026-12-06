@@ -139,7 +139,7 @@ Deno.serve(async (req) => {
       const state = crypto.randomUUID();
       await admin.from("oauth_states").insert({ state, creator_id: user.id, platform });
       const url = "https://www.tiktok.com/v2/auth/authorize/?" + new URLSearchParams({
-        client_key: TT_KEY, scope: "user.info.basic,video.list", response_type: "code", redirect_uri: TT_REDIRECT, state,
+        client_key: TT_KEY, scope: "user.info.basic,video.list", response_type: "code", redirect_uri: TT_REDIRECT, state, disable_auto_auth: "1",
       });
       return json({ url });
     }
