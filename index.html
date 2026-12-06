@@ -348,7 +348,7 @@ function catList(){const set=new Set(['Kalshi','FOMO']);pnl.forEach(x=>x.source&
 const catColor=c=>PAL[Math.max(0,catList().indexOf(c))%PAL.length];
 const scoped=()=>who==='team'?pnl:pnl.filter(x=>x.creator_id===(who||me.id));
 function renderPnl(){
- if(!who)who=isAdmin()?'team':me.id;
+ if(!isAdmin())who=me.id;else if(!who)who='team';
  const rows=scoped(),byDay={};rows.forEach(x=>{(byDay[x.day]=byDay[x.day]||[]).push(x)});
  const dim=new Date(cy,cm+1,0).getDate(),first=new Date(cy,cm,1).getDay();
  const days=[];for(let d=1;d<=dim;d++){const k=key(cy,cm,d),es=byDay[k]||[];days.push({d,k,es,v:es.length?es.reduce((s,x)=>s+Number(x.amount),0):null})}
@@ -356,7 +356,7 @@ function renderPnl(){
  const by={};logged.forEach(x=>x.es.forEach(en=>{by[en.source]=(by[en.source]||0)+Number(en.amount)}));
  const byList=Object.entries(by).sort((a,b)=>b[1]-a[1]),byMax=Math.max(1,...byList.map(x=>x[1]));
  const yr=rows.filter(x=>x.day.startsWith(cy+'-')).reduce((s,x)=>s+Number(x.amount),0),at=rows.reduce((s,x)=>s+Number(x.amount),0);
- const sel=`<select class="f" id="whoSel" style="margin-bottom:12px"><option value="team" ${who==='team'?'selected':''}>Everyone (team total)</option>${[me,...profiles.filter(p=>p.id!==me.id)].map(p=>`<option value="${esc(p.id)}" ${who===p.id?'selected':''}>${p.id===me.id?'Me':esc(nameOf(p))} (@${esc(p.username)})</option>`).join('')}</select>`;
+ const sel=!isAdmin()?'<p class="sub" style="margin-top:-4px">Only you can see your PnL.</p>':`<select class="f" id="whoSel" style="margin-bottom:12px"><option value="team" ${who==='team'?'selected':''}>Everyone (team total)</option>${[me,...profiles.filter(p=>p.id!==me.id)].map(p=>`<option value="${esc(p.id)}" ${who===p.id?'selected':''}>${p.id===me.id?'Me':esc(nameOf(p))} (@${esc(p.username)})</option>`).join('')}</select>`;
  let h=`<div class="mhead"><button class="nav" data-a="prev" aria-label="Previous month">‹</button><h1>${MON[cm]} ${cy}</h1><button class="nav" data-a="next" aria-label="Next month">›</button></div>${sel}`;
  if(!ready){$('#main').innerHTML=h+'<div class="empty"><b>Loading…</b></div>';return}
  h+=`<div class="hero"><div class="lbl">Fees and CPA this month</div><div class="big num">${money(tot)}</div><div class="lbl">${logged.length?`${logged.length} day${logged.length>1?'s':''} logged`:'Tap a day to log what came in'}</div><div class="fig"><svg id="cum"></svg></div></div>

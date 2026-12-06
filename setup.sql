@@ -92,9 +92,10 @@ create table if not exists public.pnl_entries (
 );
 create index if not exists pnl_day_idx on public.pnl_entries(day);
 alter table public.pnl_entries enable row level security;
--- Everyone signed in can read (for the leaderboard)
+-- Private: each creator sees only their own; admins see everyone's
 drop policy if exists "pnl read" on public.pnl_entries;
-create policy "pnl read" on public.pnl_entries for select to authenticated using (true);
+create policy "pnl read" on public.pnl_entries for select to authenticated
+  using (creator_id = auth.uid() or public.is_admin());
 -- Creators add/remove their own entries; the admin can do anyone's
 drop policy if exists "pnl insert" on public.pnl_entries;
 create policy "pnl insert" on public.pnl_entries for insert to authenticated
