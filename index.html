@@ -428,7 +428,7 @@ function scriptSheet(s){
  $('#att').onclick=e=>{const r=e.target.closest('.rm');if(!r)return;if(r.dataset.k==='keep')keep.splice(+r.dataset.i,1);else add.splice(+r.dataset.i,1);drawAtt()};
  $('#mfile').onchange=e=>{const big=[];for(const f of e.target.files){if(f.size>MAXR2){big.push(f.name);continue}const url=URL.createObjectURL(f);urls.push(url);add.push({file:f,url,kind:f.type.startsWith('video')?'video':'image'})}e.target.value='';$('#se').textContent=big.length?'Over 4 GB, skipped: '+big.join(', '):'';drawAtt()};
  $('#sc').onclick=closeSheet;
- $('#trb').onclick=()=>$('#trf').click();
+ $('#trb').onclick=()=>{try{const AC=window.AudioContext||window.webkitAudioContext;if(!window._trAC||_trAC.state==='closed')window._trAC=new AC();_trAC.resume()}catch{}$('#trf').click()};
  $('#trf').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;const b=$('#trb'),st=$('#trs'),ta=$('#sbx');b.disabled=true;st.hidden=false;
   try{const {text,segs}=await transcribe(f,m=>st.textContent=m);if(!text){st.textContent='No speech found in that video.';return}
    const base=ta.value.trim(),put=t=>{ta.value=base?base+'\n\n'+t:t};
@@ -465,11 +465,30 @@ function trW(){if(trWorker)return trWorker;const src=`import{pipeline,env}from'h
 self.onmessage=async e=>{try{if(!asr)asr=await pipeline('automatic-speech-recognition','Xenova/whisper-base.en',{dtype:'q8',progress_callback:p=>{if(p.status==='progress'&&p.total>5e6)self.postMessage({t:'dl',p:p.progress})}});
 self.postMessage({t:'run'});const o=await asr(e.data,{chunk_length_s:30,stride_length_s:5,return_timestamps:true});self.postMessage({t:'ok',text:(o.text||'').trim(),chunks:(o.chunks||[]).map(c=>({s:c.timestamp?.[0]||0,t:c.text}))})}catch(err){self.postMessage({t:'err',m:String(err&&err.message||err)})}}`;
  trWorker=new Worker(URL.createObjectURL(new Blob([src],{type:'text/javascript'})),{type:'module'});return trWorker}
-async function audio16k(file){const AC=window.AudioContext||window.webkitAudioContext;const ac=new AC();let buf;try{buf=await ac.decodeAudioData(await file.arrayBuffer())}catch{throw new Error('Couldn’t read the sound in that file.')}finally{ac.close?.()}
- const n=Math.ceil(buf.duration*16000),off=new OfflineAudioContext(1,n,16000),src=off.createBufferSource();src.buffer=buf;src.connect(off.destination);src.start();return (await off.startRendering()).getChannelData(0)}
+const to16k=async(buf)=>{const n=Math.ceil(buf.duration*16000),off=new OfflineAudioContext(1,n,16000),src=off.createBufferSource();src.buffer=buf;src.connect(off.destination);src.start();return (await off.startRendering()).getChannelData(0)};
+// Fast path: decode the file's sound directly. Some phone videos can't be decoded this way (format or size),
+// so the fallback plays the video silently once and records its sound as it goes.
+async function audio16k(file,say){const AC=window.AudioContext||window.webkitAudioContext;
+ if(file.size<400*1024*1024&&!/[?&]trplay/.test(location.search)){const ac=new AC();try{return await to16k(await ac.decodeAudioData(await file.arrayBuffer()))}catch{}finally{ac.close?.()}}
+ return audioByPlaying(file,say)}
+async function audioByPlaying(file,say){const AC=window.AudioContext||window.webkitAudioContext;const ac=(window._trAC&&_trAC.state!=='closed')?_trAC:new AC();await ac.resume().catch(()=>{});
+ const v=document.createElement('video'),u=URL.createObjectURL(file);v.src=u;v.playsInline=true;v.setAttribute('playsinline','');v.preload='auto';v.style.cssText='position:fixed;width:1px;height:1px;opacity:0;pointer-events:none;bottom:0;left:0';document.body.appendChild(v);
+ try{await new Promise((res,rej)=>{v.onloadedmetadata=res;v.onerror=()=>rej(new Error('Couldn’t open that video. Try exporting it as an MP4.'))});
+  const dur=v.duration||0,src=ac.createMediaElementSource(v),proc=ac.createScriptProcessor(4096,1,1),g=ac.createGain();g.gain.value=0;const parts=[];let peak=0;
+  proc.onaudioprocess=e=>{const d=e.inputBuffer.getChannelData(0);const c=new Float32Array(d);parts.push(c);for(let i=0;i<c.length;i+=64)peak=Math.max(peak,Math.abs(c[i]))};
+  src.connect(proc);proc.connect(g);g.connect(ac.destination);
+  const fmt=x=>`${Math.floor(x/60)}:${String(Math.floor(x%60)).padStart(2,'0')}`;
+  v.ontimeupdate=()=>say(`Listening to the video… ${fmt(v.currentTime)} / ${fmt(dur)} (keep Scripture open)`);
+  await v.play().catch(()=>{throw new Error('Tap Transcribe a video again, then pick the video.')});
+  await new Promise(r=>{v.onended=r;v.onpause=()=>{if(v.ended)r()}});
+  src.disconnect();proc.disconnect();g.disconnect();
+  if(peak<0.002)throw new Error('That video has no sound we could hear.');
+  const len=parts.reduce((a,p)=>a+p.length,0),all=new Float32Array(len);let o=0;for(const p of parts){all.set(p,o);o+=p.length}
+  if(ac.sampleRate===16000)return all;const b=ac.createBuffer(1,len,ac.sampleRate);b.copyToChannel(all,0);return to16k(b)}
+ finally{v.pause();v.remove();URL.revokeObjectURL(u)}}
 function wav16(pcm){const b=new ArrayBuffer(44+pcm.length*2),v=new DataView(b),w=(o,t)=>{for(let i=0;i<t.length;i++)v.setUint8(o+i,t.charCodeAt(i))};w(0,'RIFF');v.setUint32(4,36+pcm.length*2,true);w(8,'WAVE');w(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,16000,true);v.setUint32(28,32000,true);v.setUint16(32,2,true);v.setUint16(34,16,true);w(36,'data');v.setUint32(40,pcm.length*2,true);for(let i=0;i<pcm.length;i++){const x=Math.max(-1,Math.min(1,pcm[i]));v.setInt16(44+i*2,x<0?x*32768:x*32767,true)}return b}
 const cleanSeg=t=>(t||'').replace(/\s+/g,' ').replace(/\s*[\[(][^\])]{0,40}[\])]\s*/g,' ').trim(),cleanTr=t=>cleanSeg(t).replace(/^./,c=>c.toUpperCase());
-async function transcribe(file,say){say('Reading audio…');const pcm=await audio16k(file);if(pcm.length>16000*60*12)throw new Error('Keep it under about 12 minutes.');
+async function transcribe(file,say){say('Reading audio…');const pcm=await audio16k(file,say);if(pcm.length>16000*60*12)throw new Error('Keep it under about 12 minutes.');
  // Best quality: Whisper large on the server (handles background music). Falls back to the on-phone model if that isn't set up.
  say('Transcribing…');try{const {data:{session}}=await sb.auth.getSession();const r=await fetch(FN+'/transcribe',{method:'POST',headers:{'Content-Type':'audio/wav',apikey:CFG.SUPABASE_KEY,Authorization:'Bearer '+(session?.access_token||'')},body:wav16(pcm)});const j=await r.json().catch(()=>({}));
   if(r.ok)return {text:cleanTr(j.text),segs:(j.segments||[]).map(g=>({s:g.s,t:cleanSeg(g.t)})).filter(g=>g.t)};if(!j.setup)throw new Error(j.error||'Transcription failed')}catch(e){if(!/set up/.test(e.message)&&!(e instanceof TypeError))throw e}
