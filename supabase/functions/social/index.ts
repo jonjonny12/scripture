@@ -409,13 +409,13 @@ Deno.serve(async (req) => {
       fd.append("file", new Blob([audio], { type: "audio/wav" }), "audio.wav");
       fd.append("model", "whisper-large-v3");
       fd.append("language", "en");
-      fd.append("response_format", "json");
+      fd.append("response_format", "verbose_json");
       fd.append("temperature", "0");
       fd.append("prompt", "Kalshi, FOMO, prediction markets, Polymarket, odds.");
       const r = await fetch("https://api.groq.com/openai/v1/audio/transcriptions", { method: "POST", headers: { Authorization: `Bearer ${key}` }, body: fd });
       const j = await r.json().catch(() => ({}));
       if (!r.ok) return json({ error: r.status === 429 ? "Too many transcriptions right now. Try again in a minute." : "Transcription failed: " + (j?.error?.message ?? r.status) }, 502);
-      return json({ text: String(j.text ?? "").trim() });
+      return json({ text: String(j.text ?? "").trim(), segments: (j.segments ?? []).map((g: any) => ({ s: +g.start, e: +g.end, t: String(g.text ?? "").trim() })) });
     }
 
     if (path === "/upload-delete" && req.method === "POST") {

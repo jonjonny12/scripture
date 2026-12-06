@@ -70,6 +70,11 @@ h2{font:800 17px Montserrat,sans-serif;margin:20px 0 10px}
 .btn:focus-visible,.tab:focus-visible,.fab:focus-visible,.day:focus-visible{outline:2px solid #fff;outline-offset:2px}
 .btn.red{background:var(--red);color:#fff}.btn.ghost{background:none;color:var(--mute);padding:0 10px}.btn.warn{background:#3a1019;color:#ff8aa1}.btn[disabled]{opacity:.6}
 .btn.full{width:100%}
+.trl{display:flex;flex-direction:column;gap:2px;max-height:240px;overflow:auto;margin:6px 0 10px;border-radius:12px;background:var(--card2);padding:4px}
+.trl button{all:unset;cursor:pointer;display:flex;gap:10px;padding:8px 10px;border-radius:9px;font-size:14px;line-height:1.35}
+.trl button:hover{background:#ffffff0d}
+.trl button .num{color:var(--mute);font-size:12px;flex:none;padding-top:1px;min-width:30px}
+.trl button.off{opacity:.35;text-decoration:line-through}
 .btn.sm{height:32px;padding:0 12px;font-size:13px;border-radius:10px}
 .lb.click{cursor:pointer}.lb.click:hover{background:#ffffff06}
 .vw{color:var(--grn)}
@@ -415,7 +420,7 @@ function scriptSheet(s){
  <span class="lab">Photos and videos</span><label class="pick"><input type="file" id="mfile" multiple accept="image/*,video/*"><span>＋ Add photos or videos</span></label>
  <div class="strip" id="att"></div><p class="hint">Uploaded as the original file, full quality. Long videos are fine.</p>
  <label for="st">Title</label><input class="f" id="st" maxlength="120" placeholder="e.g. Election night odds hook" value="${esc(s?.title||'')}">
- <div style="display:flex;align-items:flex-end;justify-content:space-between;gap:8px"><label for="sbx">Script</label><button type="button" class="btn sm" id="trb" style="margin-bottom:6px"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>Transcribe a video</button></div><input type="file" id="trf" accept="video/*,audio/*" hidden><p class="hint" id="trs" hidden></p><textarea class="f" id="sbx" placeholder="Paste or type the script…">${esc(s?.body||'')}</textarea>
+ <div style="display:flex;align-items:flex-end;justify-content:space-between;gap:8px"><label for="sbx">Script</label><button type="button" class="btn sm" id="trb" style="margin-bottom:6px"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>Transcribe a video</button></div><input type="file" id="trf" accept="video/*,audio/*" hidden><p class="hint" id="trs" hidden></p><div class="trl" id="trl" hidden></div><textarea class="f" id="sbx" placeholder="Paste or type the script…">${esc(s?.body||'')}</textarea>
  <div class="err" id="se"></div>
  <div class="row"><button class="btn red" type="submit" style="flex:1">${s?'Save changes':'Add script'}</button><button class="btn" type="button" id="sc">Cancel</button></div></form>`);
  const drawAtt=()=>{$('#att').innerHTML=[...keep.map((a,i)=>({k:'keep',i,kind:a.kind,u:a.url})),...add.map((a,i)=>({k:'add',i,kind:a.kind,u:a.url}))].map(x=>`<div class="th" style="cursor:default">${x.kind==='video'?`<video src="${esc(x.u)}#t=0.1" muted playsinline preload="metadata"></video><span class="b">▶</span>`:`<img src="${esc(x.u)}" alt="">`}<button type="button" class="rm" data-k="${x.k}" data-i="${x.i}" aria-label="Remove">✕</button></div>`).join('')};
@@ -425,8 +430,13 @@ function scriptSheet(s){
  $('#sc').onclick=closeSheet;
  $('#trb').onclick=()=>$('#trf').click();
  $('#trf').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;const b=$('#trb'),st=$('#trs'),ta=$('#sbx');b.disabled=true;st.hidden=false;
-  try{const text=await transcribe(f,m=>st.textContent=m);if(!text){st.textContent='No speech found in that video.';return}
-   ta.value=ta.value.trim()?ta.value.trim()+'\n\n'+text:text;st.textContent='Done. Check the wording, then save.'}
+  try{const {text,segs}=await transcribe(f,m=>st.textContent=m);if(!text){st.textContent='No speech found in that video.';return}
+   const base=ta.value.trim(),put=t=>{ta.value=base?base+'\n\n'+t:t};
+   if(segs.length<2){put(text);st.textContent='Done. Check the wording, then save.';return}
+   let cut=segs.length-1;const L=$('#trl'),fmt=x=>`${Math.floor(x/60)}:${String(Math.floor(x%60)).padStart(2,'0')}`;
+   const draw=()=>{L.innerHTML=segs.map((g,i)=>`<button type="button" data-i="${i}" class="${i>cut?'off':''}"><span class="num">${fmt(g.s)}</span>${esc(g.t)}</button>`).join('');put(segs.slice(0,cut+1).map(g=>g.t).join(' '))};
+   L.hidden=false;st.textContent='Tap the last line that’s you. Everything after it is left out.';draw();
+   L.onclick=e=>{const b=e.target.closest('button');if(!b)return;cut=+b.dataset.i;draw()}}
   catch(err){st.textContent='Couldn’t transcribe. '+(err?.message||'Try again.')}finally{b.disabled=false}};
  $('#sf').onsubmit=async e=>{e.preventDefault();const title=$('#st').value.trim(),body=$('#sbx').value.trim(),cat=segVal('cat');
   if(!body&&!keep.length&&!add.length){$('#se').textContent='Add the script text first.';return}
@@ -453,7 +463,7 @@ function scriptSheet(s){
 let trWorker=null;
 function trW(){if(trWorker)return trWorker;const src=`import{pipeline,env}from'https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.0.2';env.allowLocalModels=false;let asr;
 self.onmessage=async e=>{try{if(!asr)asr=await pipeline('automatic-speech-recognition','Xenova/whisper-base.en',{dtype:'q8',progress_callback:p=>{if(p.status==='progress'&&p.total>5e6)self.postMessage({t:'dl',p:p.progress})}});
-self.postMessage({t:'run'});const o=await asr(e.data,{chunk_length_s:30,stride_length_s:5});self.postMessage({t:'ok',text:(o.text||'').trim()})}catch(err){self.postMessage({t:'err',m:String(err&&err.message||err)})}}`;
+self.postMessage({t:'run'});const o=await asr(e.data,{chunk_length_s:30,stride_length_s:5,return_timestamps:true});self.postMessage({t:'ok',text:(o.text||'').trim(),chunks:(o.chunks||[]).map(c=>({s:c.timestamp?.[0]||0,t:c.text}))})}catch(err){self.postMessage({t:'err',m:String(err&&err.message||err)})}}`;
  trWorker=new Worker(URL.createObjectURL(new Blob([src],{type:'text/javascript'})),{type:'module'});return trWorker}
 async function audio16k(file){const AC=window.AudioContext||window.webkitAudioContext;const ac=new AC();let buf;try{buf=await ac.decodeAudioData(await file.arrayBuffer())}catch{throw new Error('Couldn’t read the sound in that file.')}finally{ac.close?.()}
  const n=Math.ceil(buf.duration*16000),off=new OfflineAudioContext(1,n,16000),src=off.createBufferSource();src.buffer=buf;src.connect(off.destination);src.start();return (await off.startRendering()).getChannelData(0)}
@@ -462,8 +472,8 @@ const cleanTr=t=>(t||'').replace(/\s+/g,' ').replace(/\s*[\[(][^\])]{0,40}[\])]\
 async function transcribe(file,say){say('Reading audio…');const pcm=await audio16k(file);if(pcm.length>16000*60*12)throw new Error('Keep it under about 12 minutes.');
  // Best quality: Whisper large on the server (handles background music). Falls back to the on-phone model if that isn't set up.
  say('Transcribing…');try{const {data:{session}}=await sb.auth.getSession();const r=await fetch(FN+'/transcribe',{method:'POST',headers:{'Content-Type':'audio/wav',apikey:CFG.SUPABASE_KEY,Authorization:'Bearer '+(session?.access_token||'')},body:wav16(pcm)});const j=await r.json().catch(()=>({}));
-  if(r.ok)return cleanTr(j.text);if(!j.setup)throw new Error(j.error||'Transcription failed')}catch(e){if(!/set up/.test(e.message)&&!(e instanceof TypeError))throw e}
- const w=trW();return new Promise((res,rej)=>{w.onmessage=({data:d})=>{if(d.t==='dl')say(`Getting the speech model ready (first time only)… ${Math.round(d.p)}%`);else if(d.t==='run')say('Transcribing… keep Scripture open.');else if(d.t==='ok')res(cleanTr(d.text));else rej(new Error(d.m))};w.onerror=e=>{trWorker=null;rej(new Error(e.message||'Speech model failed to load.'))};say('Getting the speech model ready…');w.postMessage(pcm,[pcm.buffer])})}
+  if(r.ok)return {text:cleanTr(j.text),segs:(j.segments||[]).map(g=>({s:g.s,t:cleanTr(g.t)})).filter(g=>g.t)};if(!j.setup)throw new Error(j.error||'Transcription failed')}catch(e){if(!/set up/.test(e.message)&&!(e instanceof TypeError))throw e}
+ const w=trW();return new Promise((res,rej)=>{w.onmessage=({data:d})=>{if(d.t==='dl')say(`Getting the speech model ready (first time only)… ${Math.round(d.p)}%`);else if(d.t==='run')say('Transcribing… keep Scripture open.');else if(d.t==='ok')res({text:cleanTr(d.text),segs:(d.chunks||[]).map(c=>({s:c.s,t:cleanTr(c.t)})).filter(g=>g.t)});else rej(new Error(d.m))};w.onerror=e=>{trWorker=null;rej(new Error(e.message||'Speech model failed to load.'))};say('Getting the speech model ready…');w.postMessage(pcm,[pcm.buffer])})}
 function squareJpeg(file,size=480){return new Promise((res,rej)=>{const u=URL.createObjectURL(file),im=new Image();im.onload=()=>{const s=Math.min(im.naturalWidth,im.naturalHeight),c=document.createElement('canvas');c.width=c.height=size;const x=c.getContext('2d');x.drawImage(im,(im.naturalWidth-s)/2,(im.naturalHeight-s)/2,s,s,0,0,size,size);URL.revokeObjectURL(u);c.toBlob(b=>b?res(b):rej(new Error('Couldn’t read that photo')),'image/jpeg',.9)};im.onerror=()=>{URL.revokeObjectURL(u);rej(new Error('Couldn’t read that photo. Try a JPEG or PNG.'))};im.src=u})}
 function nameSheet(){
  let blob=null,clear=false;
