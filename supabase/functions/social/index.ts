@@ -31,9 +31,9 @@ const META_SECRET = Deno.env.get("META_APP_SECRET") ?? "";
 const GV = "v23.0";
 const META_REDIRECT = `${FN_URL}/meta-callback`;
 // Cloudflare R2 (large material videos). Keys live in Supabase secrets.
-const R2_ACCOUNT = Deno.env.get("R2_ACCOUNT_ID") ?? "";
+const R2_ACCOUNT = Deno.env.get("R2_ACCOUNT_ID") ?? "909daf77bdf3bb979811728bf04aef28";
 const R2_BUCKET = Deno.env.get("R2_BUCKET") ?? "scripture-media";
-const R2_PUBLIC = (Deno.env.get("R2_PUBLIC_URL") ?? "").replace(/\/$/, "");
+const R2_PUBLIC = (Deno.env.get("R2_PUBLIC_URL") ?? "https://pub-f8d55ef3e4804f36bcdc217c90683fe5.r2.dev").replace(/\/$/, "");
 const R2_MAX = 4 * 1024 ** 3; // 4 GB per file
 const r2 = () => {
   const id = Deno.env.get("R2_ACCESS_KEY_ID"), secret = Deno.env.get("R2_SECRET_ACCESS_KEY");
