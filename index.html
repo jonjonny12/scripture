@@ -491,6 +491,12 @@ const cleanSeg=t=>(t||'').replace(/\s+/g,' ').replace(/\s*[\[(][^\])]{0,40}[\])]
 // Copy just the sound track out of a video into a small .m4a (no decoding, so it works for big iPhone videos).
 let mp4boxP=null;
 const loadMp4box=()=>mp4boxP||(mp4boxP=new Promise((res,rej)=>{const sc=document.createElement('script');sc.src='https://cdn.jsdelivr.net/npm/mp4box@0.5.2/dist/mp4box.all.min.js';sc.onload=()=>res(window.MP4Box);sc.onerror=()=>{mp4boxP=null;rej(new Error('Couldn’t load the audio tool'))};document.head.appendChild(sc)}));
+// iPhone .mov files hide the AAC settings box where the parser can't see it, so rebuild it from the track info.
+function makeEsds(trk){const rates=[96000,88200,64000,48000,44100,32000,24000,22050,16000,12000,11025,8000,7350];let fi=rates.indexOf(trk.audio.sample_rate);if(fi<0)fi=4;
+ const ot=Math.min(31,+((trk.codec||'').split('.')[2])||2),ch=Math.min(7,trk.audio.channel_count||2),asc=[(ot<<3)|(fi>>1),((fi&1)<<7)|(ch<<3)];
+ const dsi=[0x05,asc.length,...asc],dcd=[0x04,13+dsi.length,0x40,0x15,0,0,0,0,0,0,0,0,0,0,0,...dsi],sl=[0x06,1,2],es=[0x03,3+dcd.length+sl.length,0,0,0,...dcd,...sl];
+ const body=[0,0,0,0,...es],size=8+body.length,bytes=new Uint8Array([size>>>24,(size>>>16)&255,(size>>>8)&255,size&255,0x65,0x73,0x64,0x73,...body]);
+ return {type:'esds',size,write(st){st.writeUint8Array(bytes)}}}
 async function extractM4A(file,say){const MP4Box=await loadMp4box();const src=MP4Box.createFile();let info=null,trk=null,done=false;const samples=[];let total=0;
  const ready=new Promise((res,rej)=>{src.onError=e=>rej(new Error(String(e)));src.onReady=i=>{info=i;trk=(i.audioTracks||[])[0];if(!trk)return rej(new Error('That video has no sound track.'));total=trk.nb_samples;src.setExtractionOptions(trk.id,null,{nbSamples:1000});src.start();res()}});
  src.onSamples=(id,u,ss)=>{for(const x of ss)samples.push({data:x.data,duration:x.duration,dts:x.dts,cts:x.cts});src.releaseUsedSamples(id,ss[ss.length-1].number+1)};
@@ -498,8 +504,8 @@ async function extractM4A(file,say){const MP4Box=await loadMp4box();const src=MP
  while(off<file.size){const buf=await file.slice(off,off+CH).arrayBuffer();buf.fileStart=off;const next=src.appendBuffer(buf);say(`Reading audio… ${Math.round(Math.min(off+CH,file.size)/file.size*100)}%`);
   off=(typeof next==='number'&&next>off)?next:off+buf.byteLength;if(started&&samples.length>=total)break}
  src.flush();await ready;if(!samples.length)throw new Error('No audio found');
- const t=src.getTrackById(trk.id),entry=t.mdia.minf.stbl.stsd.entries[0];if(!entry.esds)throw new Error('Unsupported sound format');
- const out=MP4Box.createFile();const tid=out.addTrack({timescale:trk.timescale,samplerate:trk.audio.sample_rate,channel_count:trk.audio.channel_count,samplesize:16,hdlr:'soun',type:'mp4a',name:'audio',description:entry.esds,duration:0,media_duration:0});
+ const t=src.getTrackById(trk.id),entry=t.mdia.minf.stbl.stsd.entries[0];if(!/^mp4a/.test(trk.codec||''))throw new Error('Unsupported sound format');const esds=entry.esds||makeEsds(trk);
+ const out=MP4Box.createFile();const tid=out.addTrack({timescale:trk.timescale,samplerate:trk.audio.sample_rate,channel_count:trk.audio.channel_count,samplesize:16,hdlr:'soun',type:'mp4a',name:'audio',description:esds,duration:0,media_duration:0});
  for(const x of samples)out.addSample(tid,x.data,{duration:x.duration,dts:x.dts,cts:x.cts,is_sync:true});
  return {blob:new Blob([out.getBuffer()],{type:'audio/mp4'}),secs:(trk.duration/trk.timescale)||0}}
 async function serverTr(body,type){const {data:{session}}=await sb.auth.getSession();const r=await fetch(FN+'/transcribe',{method:'POST',headers:{'Content-Type':type,apikey:CFG.SUPABASE_KEY,Authorization:'Bearer '+(session?.access_token||'')},body});const j=await r.json().catch(()=>({}));
