@@ -693,7 +693,7 @@ function suggestScript(caption,cat){const docs=scripts.map(s=>{const m=new Map()
 function postSheet(po){
  if(!po)return;
  const cur=po.script_id&&scripts.find(s=>s.id===po.script_id);
- const sug=!cur&&po.link_source!=='manual'?suggestScript(po.caption,po.category||pv.cat):null;
+ const sug=!cur&&po.link_source!=='manual'&&(po.category||pv.cat)!=='political'?suggestScript(po.caption,po.category||pv.cat):null;
  openSheet(`<h2>${cur?'Linked script':'Which script was this?'}</h2>${cur?`<button class="btn full" id="gos" style="margin-bottom:12px">Open “${esc(cur.title||'Untitled')}” ›</button>`:''}<form id="pf2">
  <div style="display:flex;gap:12px;align-items:center;margin-bottom:6px">${/^https:\/\//.test(po.cover_url||'')?`<img src="${esc(po.cover_url)}" alt="" referrerpolicy="no-referrer" style="width:64px;aspect-ratio:9/16;object-fit:cover;border-radius:10px;flex:none">`:''}<div style="min-width:0"><div style="font-size:14px;color:#d6d6de;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden">${esc(po.caption||'No caption')}</div><div class="hint">${PLAT[po.platform]} · ▶ ${fmtN(vOf(po))} views${/^https:\/\//.test(po.url||'')?` · <a href="${esc(po.url)}" target="_blank" rel="noopener" style="color:#fff">Open ↗</a>`:''}</div></div></div>
  <span class="lab">Category</span>${seg('mc',Object.entries(PCATS),po.category||pv.cat)}

@@ -280,11 +280,14 @@ function bestScript(idx: ReturnType<typeof scriptIndex>, caption: string, cat: s
   if (!sc.length || sc[0].score <= 0) return null;
   return { id: sc[0].id, score: sc[0].score, margin: sc[0].score - (sc[1]?.score ?? 0) };
 }
+// Political scripts are reaction templates: the same headline ("Tucker Carlson BROKE The Internet") gets reused
+// with different clips, so a caption can't tell which script was used. Only text-hook categories auto-link.
+const AUTO_CATS = ["kalshi", "fomo"];
 // Links only clear matches, and never touches a video someone linked (or unlinked) by hand.
 async function autoLink() {
   const { data: scripts } = await admin.from("scripts").select("id,cat,title,body");
   if (!scripts?.length) return 0;
-  const { data: posts } = await admin.from("posts").select("id,caption,category").is("script_id", null).is("link_source", null).not("category", "is", null).limit(2000);
+  const { data: posts } = await admin.from("posts").select("id,caption,category").is("script_id", null).is("link_source", null).in("category", AUTO_CATS).limit(2000);
   const idx = scriptIndex(scripts as Scr[]);
   let n = 0;
   for (const p of posts ?? []) {
