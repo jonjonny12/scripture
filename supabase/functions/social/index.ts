@@ -406,7 +406,8 @@ Deno.serve(async (req) => {
       if (audio.byteLength < 1000) return json({ error: "No audio" }, 400);
       if (audio.byteLength > 25 * 1024 * 1024) return json({ error: "Keep it under about 12 minutes" }, 400);
       const fd = new FormData();
-      fd.append("file", new Blob([audio], { type: "audio/wav" }), "audio.wav");
+      const isM4a = /mp4|m4a/.test(req.headers.get("content-type") ?? "");
+      fd.append("file", new Blob([audio], { type: isM4a ? "audio/mp4" : "audio/wav" }), isM4a ? "audio.m4a" : "audio.wav");
       fd.append("model", "whisper-large-v3");
       fd.append("language", "en");
       fd.append("response_format", "verbose_json");

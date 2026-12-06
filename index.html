@@ -469,7 +469,7 @@ const to16k=async(buf)=>{const n=Math.ceil(buf.duration*16000),off=new OfflineAu
 // Fast path: decode the file's sound directly. Some phone videos can't be decoded this way (format or size),
 // so the fallback plays the video silently once and records its sound as it goes.
 async function audio16k(file,say){const AC=window.AudioContext||window.webkitAudioContext;
- if(file.size<400*1024*1024&&!/[?&]trplay/.test(location.search)){const ac=new AC();try{return await to16k(await ac.decodeAudioData(await file.arrayBuffer()))}catch{}finally{ac.close?.()}}
+ if(file.size<400*1024*1024){const ac=new AC();try{return await to16k(await ac.decodeAudioData(await file.arrayBuffer()))}catch{}finally{ac.close?.()}}
  return audioByPlaying(file,say)}
 async function audioByPlaying(file,say){const AC=window.AudioContext||window.webkitAudioContext;const ac=(window._trAC&&_trAC.state!=='closed')?_trAC:new AC();await ac.resume().catch(()=>{});
  const v=document.createElement('video'),u=URL.createObjectURL(file);v.src=u;v.playsInline=true;v.setAttribute('playsinline','');v.preload='auto';v.style.cssText='position:fixed;width:1px;height:1px;opacity:0;pointer-events:none;bottom:0;left:0';document.body.appendChild(v);
@@ -488,10 +488,29 @@ async function audioByPlaying(file,say){const AC=window.AudioContext||window.web
  finally{v.pause();v.remove();URL.revokeObjectURL(u)}}
 function wav16(pcm){const b=new ArrayBuffer(44+pcm.length*2),v=new DataView(b),w=(o,t)=>{for(let i=0;i<t.length;i++)v.setUint8(o+i,t.charCodeAt(i))};w(0,'RIFF');v.setUint32(4,36+pcm.length*2,true);w(8,'WAVE');w(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,16000,true);v.setUint32(28,32000,true);v.setUint16(32,2,true);v.setUint16(34,16,true);w(36,'data');v.setUint32(40,pcm.length*2,true);for(let i=0;i<pcm.length;i++){const x=Math.max(-1,Math.min(1,pcm[i]));v.setInt16(44+i*2,x<0?x*32768:x*32767,true)}return b}
 const cleanSeg=t=>(t||'').replace(/\s+/g,' ').replace(/\s*[\[(][^\])]{0,40}[\])]\s*/g,' ').trim(),cleanTr=t=>cleanSeg(t).replace(/^./,c=>c.toUpperCase());
-async function transcribe(file,say){say('Reading audio…');const pcm=await audio16k(file,say);if(pcm.length>16000*60*12)throw new Error('Keep it under about 12 minutes.');
- // Best quality: Whisper large on the server (handles background music). Falls back to the on-phone model if that isn't set up.
- say('Transcribing…');try{const {data:{session}}=await sb.auth.getSession();const r=await fetch(FN+'/transcribe',{method:'POST',headers:{'Content-Type':'audio/wav',apikey:CFG.SUPABASE_KEY,Authorization:'Bearer '+(session?.access_token||'')},body:wav16(pcm)});const j=await r.json().catch(()=>({}));
-  if(r.ok)return {text:cleanTr(j.text),segs:(j.segments||[]).map(g=>({s:g.s,t:cleanSeg(g.t)})).filter(g=>g.t)};if(!j.setup)throw new Error(j.error||'Transcription failed')}catch(e){if(!/set up/.test(e.message)&&!(e instanceof TypeError))throw e}
+// Copy just the sound track out of a video into a small .m4a (no decoding, so it works for big iPhone videos).
+let mp4boxP=null;
+const loadMp4box=()=>mp4boxP||(mp4boxP=new Promise((res,rej)=>{const sc=document.createElement('script');sc.src='https://cdn.jsdelivr.net/npm/mp4box@0.5.2/dist/mp4box.all.min.js';sc.onload=()=>res(window.MP4Box);sc.onerror=()=>{mp4boxP=null;rej(new Error('Couldn’t load the audio tool'))};document.head.appendChild(sc)}));
+async function extractM4A(file,say){const MP4Box=await loadMp4box();const src=MP4Box.createFile();let info=null,trk=null,done=false;const samples=[];let total=0;
+ const ready=new Promise((res,rej)=>{src.onError=e=>rej(new Error(String(e)));src.onReady=i=>{info=i;trk=(i.audioTracks||[])[0];if(!trk)return rej(new Error('That video has no sound track.'));total=trk.nb_samples;src.setExtractionOptions(trk.id,null,{nbSamples:1000});src.start();res()}});
+ src.onSamples=(id,u,ss)=>{for(const x of ss)samples.push({data:x.data,duration:x.duration,dts:x.dts,cts:x.cts});src.releaseUsedSamples(id,ss[ss.length-1].number+1)};
+ const CH=8*1024*1024;let off=0,started=false;ready.then(()=>started=true,()=>{});
+ while(off<file.size){const buf=await file.slice(off,off+CH).arrayBuffer();buf.fileStart=off;const next=src.appendBuffer(buf);say(`Reading audio… ${Math.round(Math.min(off+CH,file.size)/file.size*100)}%`);
+  off=(typeof next==='number'&&next>off)?next:off+buf.byteLength;if(started&&samples.length>=total)break}
+ src.flush();await ready;if(!samples.length)throw new Error('No audio found');
+ const t=src.getTrackById(trk.id),entry=t.mdia.minf.stbl.stsd.entries[0];if(!entry.esds)throw new Error('Unsupported sound format');
+ const out=MP4Box.createFile();const tid=out.addTrack({timescale:trk.timescale,samplerate:trk.audio.sample_rate,channel_count:trk.audio.channel_count,samplesize:16,hdlr:'soun',type:'mp4a',name:'audio',description:entry.esds,duration:0,media_duration:0});
+ for(const x of samples)out.addSample(tid,x.data,{duration:x.duration,dts:x.dts,cts:x.cts,is_sync:true});
+ return {blob:new Blob([out.getBuffer()],{type:'audio/mp4'}),secs:(trk.duration/trk.timescale)||0}}
+async function serverTr(body,type){const {data:{session}}=await sb.auth.getSession();const r=await fetch(FN+'/transcribe',{method:'POST',headers:{'Content-Type':type,apikey:CFG.SUPABASE_KEY,Authorization:'Bearer '+(session?.access_token||'')},body});const j=await r.json().catch(()=>({}));
+ if(r.ok)return {text:cleanTr(j.text),segs:(j.segments||[]).map(g=>({s:g.s,t:cleanSeg(g.t)})).filter(g=>g.t)};const e=new Error(j.error||'Transcription failed');e.setup=!!j.setup;throw e}
+async function transcribe(file,say){
+ // 1) Best: copy the sound track out (fast, any size) and send it to Whisper large on the server.
+ if(/video|mp4|quicktime|m4a/i.test(file.type+' '+file.name)){let a=null;try{say('Reading audio…');a=await extractM4A(file,say)}catch(e){console.warn('m4a',e);if(/no sound track/.test(e.message))throw e}
+  if(a&&a.blob.size>1000){if(a.blob.size>24*1024*1024)throw new Error('That one’s too long. Keep it under about 20 minutes.');say('Transcribing…');try{return await serverTr(a.blob,'audio/mp4')}catch(e){if(!e.setup)throw e}}}
+ // 2) Otherwise decode the sound on the phone.
+ say('Reading audio…');const pcm=await audio16k(file,say);if(pcm.length>16000*60*12)throw new Error('Keep it under about 12 minutes.');
+ say('Transcribing…');try{return await serverTr(wav16(pcm),'audio/wav')}catch(e){if(!e.setup&&!(e instanceof TypeError))throw e}
  const w=trW();return new Promise((res,rej)=>{w.onmessage=({data:d})=>{if(d.t==='dl')say(`Getting the speech model ready (first time only)… ${Math.round(d.p)}%`);else if(d.t==='run')say('Transcribing… keep Scripture open.');else if(d.t==='ok')res({text:cleanTr(d.text),segs:(d.chunks||[]).map(c=>({s:c.s,t:cleanSeg(c.t)})).filter(g=>g.t)});else rej(new Error(d.m))};w.onerror=e=>{trWorker=null;rej(new Error(e.message||'Speech model failed to load.'))};say('Getting the speech model ready…');w.postMessage(pcm,[pcm.buffer])})}
 function squareJpeg(file,size=480){return new Promise((res,rej)=>{const u=URL.createObjectURL(file),im=new Image();im.onload=()=>{const s=Math.min(im.naturalWidth,im.naturalHeight),c=document.createElement('canvas');c.width=c.height=size;const x=c.getContext('2d');x.drawImage(im,(im.naturalWidth-s)/2,(im.naturalHeight-s)/2,s,s,0,0,size,size);URL.revokeObjectURL(u);c.toBlob(b=>b?res(b):rej(new Error('Couldn’t read that photo')),'image/jpeg',.9)};im.onerror=()=>{URL.revokeObjectURL(u);rej(new Error('Couldn’t read that photo. Try a JPEG or PNG.'))};im.src=u})}
 function nameSheet(){
