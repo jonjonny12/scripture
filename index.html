@@ -502,7 +502,7 @@ let sheetRefresh=null;
 function renderCreators(){
  const added={},used={};scripts.forEach(s=>{if(s.created_by)added[s.created_by]=(added[s.created_by]||0)+1});uses.forEach(u=>used[u.creator_id]=(used[u.creator_id]||0)+1);
  const fmt=n=>n==null?'—':Number(n)>=1e6?(n/1e6).toFixed(1).replace(/\.0$/,'')+'M':Number(n)>=1e3?(n/1e3).toFixed(1).replace(/\.0$/,'')+'k':String(n);
- const board=shown().map(p=>({p,views:posts.some(x=>x.creator_id===p.id&&x.views!=null)?userViews(p.id):null,add:added[p.id]||0,use:used[p.id]||0})).sort((a,b)=>(b.views??-1)-(a.views??-1)||b.use-a.use||b.add-a.add);
+ const board=profiles.filter(p=>!p.hidden).map(p=>({p,views:posts.some(x=>x.creator_id===p.id&&x.views!=null)?userViews(p.id):null,add:added[p.id]||0,use:used[p.id]||0})).sort((a,b)=>(b.views??-1)-(a.views??-1)||b.use-a.use||b.add-a.add);
  const anyViews=board.some(x=>x.views!=null);
  let h=installCard()+`<div class="hero" style="display:flex;gap:14px;align-items:center"><button class="avbtn" data-a="editname" aria-label="Change profile photo">${avatar(me,56)}<span class="cam">＋</span></button><div style="flex:1;min-width:0"><div style="font:800 20px Montserrat,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(nameOf(me))}${isAdmin()?'<span class="badge">ADMIN</span>':''}</div><div class="lbl">@${esc(me.username)} · ${fmtN(userViews(me.id))} views · ${used[me.id]||0} scripts used</div></div><button class="btn" data-a="openprof" data-u="${esc(me.username)}" style="height:38px">My page</button></div>
  <h1 style="margin-top:22px">Leaderboard</h1><p class="sub">Ranked by views${anyViews?'':' (scripts used until views are connected)'}</p>
