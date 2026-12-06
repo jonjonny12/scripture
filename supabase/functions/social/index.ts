@@ -37,11 +37,12 @@ async function userFrom(req: Request) {
   return data.user ?? null;
 }
 
-// Which category a caption belongs to (Political is not tracked yet)
+// Which category a caption belongs to: #kalshi, #fomo, or #ww3 / #war (political)
 function categoryOf(text: string): string | null {
   const t = (text || "").toLowerCase();
   if (/(^|\s|[^a-z0-9_])#kalshi\b/.test(t)) return "kalshi";
   if (/(^|\s|[^a-z0-9_])#fomo\b/.test(t)) return "fomo";
+  if (/(^|\s|[^a-z0-9_])#(ww3|war)\b/.test(t)) return "political";
   return null;
 }
 
@@ -96,7 +97,7 @@ async function syncTikTok(acct: { id: string; creator_id: string }, pages = 3) {
         views: v.view_count ?? null, likes: v.like_count ?? null, comments: v.comment_count ?? null, shares: v.share_count ?? null,
         posted_at: v.create_time ? new Date(v.create_time * 1000).toISOString() : null, synced_at: new Date().toISOString(),
       };
-    }).filter((x: any) => x.category); // only #kalshi / #fomo posts
+    }).filter((x: any) => x.category); // only #kalshi / #fomo / #ww3 / #war posts
     if (rows.length) {
       const { error } = await admin.from("posts").upsert(rows, { onConflict: "platform,external_id" });
       if (error) throw new Error("Saving posts: " + error.message);
