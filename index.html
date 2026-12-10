@@ -731,12 +731,21 @@ async function saveMedia(a,b){
  catch(err){if(err?.name!=='AbortError')toast('Couldn’t save. Long-press instead.')}
  b.disabled=false;b.textContent='Save';
 }
-// Swipe left/right through the material (arrows still work). Touches near the bottom are left for the video's own scrub bar.
-(()=>{const vb=$('#vbody');let x0=null,y0=0,dx=0,horiz=null,el=null;
- vb.addEventListener('touchstart',e=>{if(vList.length<2||e.touches.length>1||e.target.closest('.vbar'))return;const t=e.touches[0];if(t.clientY>innerHeight-150)return;x0=t.clientX;y0=t.clientY;dx=0;horiz=null;el=vb.querySelector('.med')},{passive:true});
- vb.addEventListener('touchmove',e=>{if(x0==null)return;const t=e.touches[0];dx=t.clientX-x0;const dy=t.clientY-y0;if(horiz==null&&(Math.abs(dx)>8||Math.abs(dy)>8))horiz=Math.abs(dx)>Math.abs(dy);if(horiz&&el){el.style.transition='none';el.style.transform=`translateX(${dx}px)`;e.preventDefault()}},{passive:false});
- vb.addEventListener('touchend',()=>{if(x0==null)return;const go=horiz&&Math.abs(dx)>60;x0=null;if(go)return step(dx<0?1:-1);if(el){el.style.transition='transform .18s';el.style.transform=''}});})();
-function closeViewer(){$('#viewer').classList.remove('on');$('#vbody').innerHTML=''}
+// Swipe left/right through the material (arrows still work), swipe down to close.
+// Touches near the bottom are left for the video's own scrub bar.
+(()=>{const vb=$('#vbody'),V=$('#viewer');let x0=null,y0=0,dx=0,dy=0,dir=null,el=null;
+ const reset=()=>{if(el){el.style.transition='transform .18s';el.style.transform=''}V.style.transition='background .18s';V.style.background=''};
+ vb.addEventListener('touchstart',e=>{if(e.touches.length>1||e.target.closest('.vbar'))return;const t=e.touches[0];if(t.clientY>innerHeight-150)return;x0=t.clientX;y0=t.clientY;dx=dy=0;dir=null;el=vb.querySelector('.med')},{passive:true});
+ vb.addEventListener('touchmove',e=>{if(x0==null)return;const t=e.touches[0];dx=t.clientX-x0;dy=t.clientY-y0;
+  if(dir==null&&(Math.abs(dx)>8||Math.abs(dy)>8))dir=Math.abs(dx)>Math.abs(dy)?(vList.length>1?'x':'none'):(dy>0?'down':'none');
+  if(!el||!dir||dir==='none')return;e.preventDefault();el.style.transition='none';
+  if(dir==='x')el.style.transform=`translateX(${dx}px)`;
+  else{const d=Math.max(0,dy);el.style.transform=`translateY(${d}px) scale(${1-Math.min(d/1500,.15)})`;V.style.transition='none';V.style.background=`rgba(0,0,0,${Math.max(.35,1-d/500)})`}},{passive:false});
+ vb.addEventListener('touchend',()=>{if(x0==null)return;x0=null;
+  if(dir==='x'&&Math.abs(dx)>60)return step(dx<0?1:-1);
+  if(dir==='down'&&dy>110){V.style.background='';return closeViewer()}
+  reset()});})();
+function closeViewer(){const V=$('#viewer');V.style.background='';V.classList.remove('on');$('#vbody').innerHTML=''}
 $('#vx').onclick=closeViewer;
 
 /* ---------- Data ---------- */
