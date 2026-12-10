@@ -184,6 +184,9 @@ select.f{appearance:none;background-image:linear-gradient(45deg,transparent 50%,
 .viewer img,.viewer video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
 .viewer .x{position:absolute;top:calc(14px + var(--st));left:14px;z-index:2;width:44px;height:44px;border-radius:99px;border:0;background:#0009;color:#fff;font-size:20px;cursor:pointer}
 .viewer .vbar{position:absolute;left:14px;right:14px;bottom:calc(20px + var(--sb));display:flex;gap:8px;z-index:2;align-items:center}
+.viewer .med{will-change:transform}
+.viewer .med.in-l{animation:vinl .22s ease-out}.viewer .med.in-r{animation:vinr .22s ease-out}
+@keyframes vinl{from{transform:translateX(-40%);opacity:0}}@keyframes vinr{from{transform:translateX(40%);opacity:0}}
 .viewer .cnt{color:#fff;font-size:13px;background:#0009;padding:4px 10px;border-radius:99px;margin:0 auto}
 .toast{position:absolute;left:50%;bottom:calc(96px + var(--sb));translate:-50% 0;background:#fff;color:#111;font-weight:700;font-size:14px;padding:10px 16px;border-radius:99px;z-index:60;opacity:0;transition:opacity .2s;pointer-events:none;white-space:nowrap}.toast.on{opacity:1}
 .auth{flex:1;overflow-y:auto;padding:calc(48px + var(--st)) 24px 32px;display:flex;flex-direction:column}
@@ -713,9 +716,9 @@ function postSheet(po){
 /* ---------- Viewer + save ---------- */
 let vList=[],vi=0;
 function openViewer(list,i){vList=list||[];vi=i;showV();$('#viewer').classList.add('on')}
-function step(d){if(vList.length<2)return;vi=(vi+d+vList.length)%vList.length;showV()}
-function showV(){const a=vList[vi];if(!a)return;
- $('#vbody').innerHTML=(a.kind==='video'?`<video src="${esc(a.url)}" controls autoplay playsinline loop></video>`:`<img src="${esc(a.url)}" alt="">`)+`<div class="vbar">${vList.length>1?'<button class="btn" id="vp" aria-label="Previous">‹</button>':''}<span class="cnt">${vList.length>1?(vi+1)+' / '+vList.length:a.kind==='video'?'Video':'Photo'}</span>${vList.length>1?'<button class="btn" id="vn" aria-label="Next">›</button>':''}<button class="btn red" id="vs">Save</button></div>`;
+function step(d){if(vList.length<2)return;vi=(vi+d+vList.length)%vList.length;showV(d)}
+function showV(d){const a=vList[vi];if(!a)return;const cls='med'+(d>0?' in-r':d<0?' in-l':'');
+ $('#vbody').innerHTML=(a.kind==='video'?`<video class="${cls}" src="${esc(a.url)}" controls autoplay playsinline loop></video>`:`<img class="${cls}" src="${esc(a.url)}" alt="">`)+`<div class="vbar">${vList.length>1?'<button class="btn" id="vp" aria-label="Previous">‹</button>':''}<span class="cnt">${vList.length>1?(vi+1)+' / '+vList.length:a.kind==='video'?'Video':'Photo'}</span>${vList.length>1?'<button class="btn" id="vn" aria-label="Next">›</button>':''}<button class="btn red" id="vs">Save</button></div>`;
  if($('#vp'))$('#vp').onclick=()=>step(-1);if($('#vn'))$('#vn').onclick=()=>step(1);
  $('#vs').onclick=()=>saveMedia(a,$('#vs'));
 }
@@ -728,6 +731,11 @@ async function saveMedia(a,b){
  catch(err){if(err?.name!=='AbortError')toast('Couldn’t save. Long-press instead.')}
  b.disabled=false;b.textContent='Save';
 }
+// Swipe left/right through the material (arrows still work). Touches near the bottom are left for the video's own scrub bar.
+(()=>{const vb=$('#vbody');let x0=null,y0=0,dx=0,horiz=null,el=null;
+ vb.addEventListener('touchstart',e=>{if(vList.length<2||e.touches.length>1||e.target.closest('.vbar'))return;const t=e.touches[0];if(t.clientY>innerHeight-150)return;x0=t.clientX;y0=t.clientY;dx=0;horiz=null;el=vb.querySelector('.med')},{passive:true});
+ vb.addEventListener('touchmove',e=>{if(x0==null)return;const t=e.touches[0];dx=t.clientX-x0;const dy=t.clientY-y0;if(horiz==null&&(Math.abs(dx)>8||Math.abs(dy)>8))horiz=Math.abs(dx)>Math.abs(dy);if(horiz&&el){el.style.transition='none';el.style.transform=`translateX(${dx}px)`;e.preventDefault()}},{passive:false});
+ vb.addEventListener('touchend',()=>{if(x0==null)return;const go=horiz&&Math.abs(dx)>60;x0=null;if(go)return step(dx<0?1:-1);if(el){el.style.transition='transform .18s';el.style.transform=''}});})();
 function closeViewer(){$('#viewer').classList.remove('on');$('#vbody').innerHTML=''}
 $('#vx').onclick=closeViewer;
 
