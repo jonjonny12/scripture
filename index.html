@@ -52,7 +52,8 @@ h2{font:800 17px Montserrat,sans-serif;margin:20px 0 10px}
 .crow{display:flex;gap:12px}.cmain{flex:1;min-width:0}
 .cth{flex:none;position:relative;width:76px;aspect-ratio:9/16;border-radius:10px;overflow:hidden;background:#1d1d25;align-self:flex-start}
 .cth img{width:100%;height:100%;object-fit:cover;display:block}
-.ctv{position:absolute;left:4px;bottom:4px;color:#fff;font-size:11px;font-weight:800;display:flex;align-items:center;gap:2px;text-shadow:0 1px 3px #000}
+.cwrap{flex:none;display:flex;flex-direction:column;align-items:center;gap:6px;align-self:flex-start}.cwrap .cth{align-self:auto}
+.ctv{color:#fff;font-size:12px;font-weight:800;display:flex;align-items:center;gap:3px}
 .card .tap{cursor:pointer;border-radius:12px;margin:-6px;padding:6px}.card .tap:active{background:#ffffff08}.card .tap:focus-visible{outline:2px solid #fff}
 .body{max-height:6.2em}
 .sv-body{white-space:pre-wrap;color:#e4e4ea;font-size:16px;line-height:1.65;margin:4px 0 6px}
@@ -330,7 +331,7 @@ function renderScripts(){
  else h+=list.map(s=>{const at=Array.isArray(s.media)?s.media:[];const st=scriptStats(s.id);const rank=list.indexOf(s);
  const top=posts.filter(x=>x.script_id===s.id&&/^https:\/\//.test(x.cover_url||'')).sort((a,b)=>(allV(b)||0)-(allV(a)||0))[0];
  const img=at.find(a=>a.kind==='image');
- const thumb=top?`<span class="cth"><img src="${esc(top.cover_url)}" alt="" loading="lazy" referrerpolicy="no-referrer"><span class="ctv num"><svg viewBox="0 0 24 24" width="10" height="10" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>${fmtN(allV(top))}</span></span>`:img?`<span class="cth"><img src="${esc(img.url)}" alt="" loading="lazy"></span>`:'';
+ const thumb=top?`<span class="cwrap"><span class="cth"><img src="${esc(top.cover_url)}" alt="" loading="lazy" referrerpolicy="no-referrer"></span><span class="ctv num"><svg viewBox="0 0 24 24" width="10" height="10" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>${fmtN(allV(top))}</span></span>`:img?`<span class="cth"><img src="${esc(img.url)}" alt="" loading="lazy"></span>`:'';
  const mine=uses.some(u=>u.script_id===s.id&&u.creator_id===me.id);const usedN=uses.filter(u=>u.script_id===s.id).length;
  return `<article class="card" data-id="${esc(s.id)}"><div class="tap crow" data-a="open" role="button" tabindex="0" aria-label="Open ${esc(s.title||'script')}">${thumb}<div class="cmain"><div class="ch">${ssort==='top'&&st.v?`<span class="rkb ${rank<3?'top':''}">#${rank+1}</span>`:''}<h3>${esc(s.title||'Untitled')}</h3></div><div class="by">by ${esc(nameOf(prof(s.created_by)))}${st.n?` · <span class="vw num">${fmtN(st.v)} views</span>`:''}</div><div class="body">${esc(s.body)}</div></div></div><div class="row"><button class="btn red" data-a="copy">Copy</button>${s.created_by===me.id?'':`<button class="btn ${mine?'used':''}" data-a="used" aria-pressed="${mine}">${mine?'✓ Used':'Mark used'}</button>`}${canEditScript(s)?'<button class="btn ghost" data-a="edit">Edit</button><button class="btn ghost" data-a="del">Delete</button>':''}<span class="meta">${st.n?st.n+' video'+(st.n>1?'s':'')+' · ':''}${usedN?'Used by '+usedN+' · ':''}${ago(s.created_at)}</span></div></article>`}).join('');
  const m=$('#main'),had=document.activeElement?.id==='q';m.innerHTML=h;
