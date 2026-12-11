@@ -410,7 +410,9 @@ const bg=$('#sheetBg'),sh=$('#sheet');let urls=[];
 function openSheet(html){sh.innerHTML='<div class="shead"><div class="grab" data-close></div><button class="sx" type="button" aria-label="Close" data-close>✕</button></div>'+html;bg.classList.add('on');sh.scrollTop=0}
 sh.addEventListener('click',e=>{if(e.target.closest('[data-close]'))closeSheet()});
 {let y0=null;sh.addEventListener('touchstart',e=>{y0=sh.scrollTop<=0?e.touches[0].clientY:null},{passive:true});sh.addEventListener('touchend',e=>{if(y0!=null&&e.changedTouches[0].clientY-y0>90)closeSheet();y0=null},{passive:true})}
-function closeSheet(){bg.classList.remove('on');sh.innerHTML='';urls.forEach(u=>URL.revokeObjectURL(u));urls=[]}
+// While a script is uploading/saving the sheet can't be dismissed; closing it mid-save is what caused double posts.
+let sheetBusy=false;addEventListener('beforeunload',e=>{if(sheetBusy){e.preventDefault();e.returnValue=''}});
+function closeSheet(force){if(sheetBusy&&force!==true){toast('Still saving your script, hang on…');return}bg.classList.remove('on');sh.innerHTML='';urls.forEach(u=>URL.revokeObjectURL(u));urls=[]}
 bg.addEventListener('click',e=>{if(e.target===bg)closeSheet()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){closeSheet();closeViewer()}if($('#viewer').classList.contains('on')&&(e.key==='ArrowLeft'||e.key==='ArrowRight'))step(e.key==='ArrowLeft'?-1:1)});
 sh.addEventListener('click',e=>{const b=e.target.closest('.seg button');if(!b)return;b.parentElement.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b))});
@@ -444,7 +446,7 @@ function scriptSheet(s){
   catch(err){st.textContent='Couldn’t transcribe. '+(err?.message||'Try again.')}finally{b.disabled=false}};
  $('#sf').onsubmit=async e=>{e.preventDefault();const title=$('#st').value.trim(),body=$('#sbx').value.trim(),cat=segVal('cat');
   if(!body&&!keep.length&&!add.length){$('#se').textContent='Add the script text first.';return}
-  const btn=$('#sf button[type=submit]');btn.disabled=true;
+  const btn=$('#sf button[type=submit]');if(sheetBusy||btn.disabled)return;btn.disabled=true;sheetBusy=true;const cb=$('#sf [data-close]');if(cb)cb.disabled=true;
   try{
    const up=[];
    for(let i=0;i<add.length;i++){btn.textContent=`Uploading ${i+1} of ${add.length}…`;const f=add[i].file;
@@ -458,9 +460,11 @@ function scriptSheet(s){
    btn.textContent='Saving…';const media=[...keep,...up];
    if(s){const {error}=await sb.from('scripts').update({title,body,cat,media,updated_at:new Date().toISOString()}).eq('id',s.id);if(error)throw error;
     dropMedia((s.media||[]).filter(a=>!keep.includes(a)))}
-   else{const {error}=await sb.from('scripts').insert({title,body,cat,media});if(error)throw error;callFn('/autolink').then(r=>{if(r?.linked){toast(`Linked ${r.linked} video${r.linked>1?'s':''} to scripts`);loadPosts()}}).catch(()=>{})}
-   closeSheet();toast(s?'Saved':'Added to '+CATS[cat]);await loadScripts();if(cat!==view)location.hash=cat;
-  }catch(err){$('#se').textContent='Couldn’t save. '+(err?.message||'Try again.');btn.disabled=false;btn.textContent='Try again'}
+   else{// Safety net: if this exact script was already saved in the last 10 minutes, don't add it again.
+    const {data:dup}=await sb.from('scripts').select('id').eq('created_by',me.id).eq('cat',cat).eq('title',title).eq('body',body).gte('created_at',new Date(Date.now()-6e5).toISOString()).limit(1);
+    if(!dup?.length){const {error}=await sb.from('scripts').insert({title,body,cat,media});if(error)throw error}callFn('/autolink').then(r=>{if(r?.linked){toast(`Linked ${r.linked} video${r.linked>1?'s':''} to scripts`);loadPosts()}}).catch(()=>{})}
+   sheetBusy=false;closeSheet(true);toast(s?'Saved':'Added to '+CATS[cat]);await loadScripts();if(cat!==view)location.hash=cat;
+  }catch(err){sheetBusy=false;if(cb)cb.disabled=false;$('#se').textContent='Couldn’t save. '+(err?.message||'Try again.');btn.disabled=false;btn.textContent='Try again'}
  };
 }
 // On-device speech-to-text (Whisper, free, nothing leaves the phone). The model downloads once (~80 MB), then it's cached.
@@ -773,7 +777,7 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 let started=null;
 sb.auth.onAuthStateChange((ev,session)=>{
  if(session&&started!==session.user.id){started=session.user.id;setTimeout(()=>start(session),0)}
- if(!session){started=null;me=null;ready=false;who='';if(chan){sb.removeChannel(chan);chan=null}closeSheet();authScreen('in')}
+ if(!session){started=null;me=null;ready=false;who='';if(chan){sb.removeChannel(chan);chan=null}sheetBusy=false;closeSheet(true);authScreen('in')}
 });
 }
 </script>
