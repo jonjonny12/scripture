@@ -13,7 +13,7 @@
 <link rel="icon" href="/icons/icon-192.png">
 <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@600&family=Montserrat:wght@700;800;900&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@600&family=Montserrat:ital,wght@0,700;0,800;0,900;1,900&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
 :root{color-scheme:dark;--bg:#0a0a0d;--card:#141419;--card2:#1c1c23;--line:#26262f;--ink:#f4f4f6;--mute:#8f8f9c;--red:#fe2c55;--grn:#22c55e;--sb:env(safe-area-inset-bottom,0px);--st:env(safe-area-inset-top,0px)}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
@@ -207,16 +207,40 @@ select.f{appearance:none;background-image:linear-gradient(45deg,transparent 50%,
 .install .t span{color:var(--mute);font-size:13px}
 .install .xx{background:none;border:0;color:var(--mute);font-size:18px;width:36px;height:36px;cursor:pointer;flex:none}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+/* Opening: the s pops in, then opens out into "scripture." */
+#intro{position:absolute;inset:0;z-index:200;background:#0b0b0d;display:grid;place-items:center;transition:opacity .45s ease,transform .45s ease}
+#intro .iw{display:flex;align-items:baseline;font:italic 900 46px Montserrat,sans-serif;letter-spacing:-1.6px;color:#fff;line-height:1.1;opacity:0}
+#intro .is{display:inline-block;transform:scale(.2)}
+#intro .ir{display:inline-block;overflow:hidden;max-width:0;white-space:nowrap;padding-right:.08em}
+#intro .ir span{display:inline-block;opacity:0;transform:translateX(-30%)}
+#intro.go .iw{opacity:1}
+#intro.go .is{animation:sPop .55s cubic-bezier(.34,1.56,.64,1) forwards}
+#intro.go .ir{animation:sOpen .6s cubic-bezier(.65,0,.35,1) .5s forwards}
+#intro.go .ir span{animation:sText .5s cubic-bezier(.2,.8,.2,1) .62s forwards}
+@keyframes sPop{0%{transform:scale(.2) rotate(-12deg)}60%{transform:scale(1.25) rotate(3deg)}100%{transform:scale(1) rotate(0)}}
+@keyframes sOpen{to{max-width:6.2em}}
+@keyframes sText{to{opacity:1;transform:none}}
+#intro.out{opacity:0;transform:scale(1.04);pointer-events:none}
 </style>
 </head>
 <body>
 <div class="stage"><div class="phone" id="phone">
+ <div id="intro" aria-hidden="true"><div class="iw"><span class="is">s</span><span class="ir"><span>cripture.</span></span></div></div>
  <div id="app" style="display:contents"><div class="auth"><span class="logo">scripture</span><p class="tag">Loading…</p></div></div>
  <div class="sheet-bg" id="sheetBg"><div class="sheet" id="sheet" role="dialog" aria-modal="true"></div></div>
  <div class="viewer" id="viewer"><button class="x" id="vx" aria-label="Close">✕</button><div id="vbody"></div></div>
  <div class="toast" id="toast"></div>
 </div></div>
 
+<script>
+// Opening animation: starts once the logo font is ready (or after 0.7s), leaves after ~1.75s.
+(()=>{const el=document.getElementById('intro');if(!el)return;
+ const done=()=>{if(el.classList.contains('out'))return;el.classList.add('out');setTimeout(()=>el.remove(),500)};
+ if(matchMedia('(prefers-reduced-motion: reduce)').matches){el.querySelector('.iw').style.opacity=1;el.querySelector('.ir').style.maxWidth='none';el.querySelector('.ir span').style.cssText='opacity:1;transform:none';el.querySelector('.is').style.transform='none';return setTimeout(done,600)}
+ const f=document.fonts&&document.fonts.load?document.fonts.load('italic 900 46px Montserrat'):Promise.resolve();
+ Promise.race([f,new Promise(r=>setTimeout(r,700))]).then(()=>{el.classList.add('go');setTimeout(done,1750)});
+ setTimeout(done,3500)})();
+</script>
 <script src="/config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
