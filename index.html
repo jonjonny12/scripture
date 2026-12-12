@@ -52,6 +52,10 @@ h2{font:800 17px Montserrat,sans-serif;margin:20px 0 10px}
 .crow{display:flex;gap:12px}.cmain{flex:1;min-width:0}
 .cth{flex:none;position:relative;width:76px;aspect-ratio:9/16;border-radius:10px;overflow:hidden;background:#1d1d25;align-self:flex-start}
 .cth img{width:100%;height:100%;object-fit:cover;display:block}
+#main img{opacity:0;transition:opacity .28s ease}#main img.in{opacity:1}#main img.now{transition:none}
+#main.enter{animation:scrIn .22s cubic-bezier(.2,.7,.2,1)}@keyframes scrIn{from{opacity:0;transform:translateY(6px)}}
+.cth{background:linear-gradient(110deg,#1b1b22 40%,#24242d 50%,#1b1b22 60%) 0 0/200% 100%;animation:shim 1.4s linear infinite}@keyframes shim{to{background-position:-200% 0}}.cth:has(img.in){animation:none}
+@media (prefers-reduced-motion:reduce){#main.enter,.cth{animation:none}#main img{transition:none}}
 .cwrap{flex:none;display:flex;flex-direction:column;align-items:center;gap:6px;align-self:flex-start}.cwrap .cth{align-self:auto}
 .ctv{color:#fff;font:700 13px Montserrat,sans-serif;letter-spacing:-.1px;display:flex;align-items:center;gap:3px;padding-right:13px} /* padding balances the play icon so the number sits centred under the cover */
 .card .tap{cursor:pointer;border-radius:12px;margin:-6px;padding:6px}.card .tap:active{background:#ffffff08}.card .tap:focus-visible{outline:2px solid #fff}
@@ -309,6 +313,15 @@ function shell(){
 }
 function route(){const h=location.hash.slice(1);if(h.startsWith('u-')){const u=h.slice(2);if(pv.user!==u){pv.user=u;pv.acct='all'}view='profile'}else view=(TABS.some(t=>t[0]===h)||h==='settings')?h:'kalshi';render()}
 window.addEventListener('hashchange',()=>{if(me)route()});
+// Smooth screen updates: skip redraws that change nothing (background syncs used to re-flash every cover),
+// slide in only when you actually switch screens, and fade covers in once they've loaded.
+let lastHTML='',lastScreen='';const seenImg=new Set();
+document.addEventListener('load',e=>{const t=e.target;if(t.tagName==='IMG'&&t.closest('#main')){seenImg.add(t.currentSrc||t.src);t.classList.add('in')}},true);
+function setMain(h){const m=$('#main');if(!m)return;const scr=view+'|'+(view==='profile'?pv.user:'');
+ if(h===lastHTML&&scr===lastScreen&&m.childElementCount)return;
+ const moved=scr!==lastScreen;lastHTML=h;lastScreen=scr;m.innerHTML=h;
+ m.querySelectorAll('img').forEach(i=>{if(seenImg.has(i.src)||(i.complete&&i.naturalWidth))i.classList.add('in','now')});
+ if(moved){m.classList.remove('enter');void m.offsetWidth;m.classList.add('enter')}}
 function render(){
  if(!me||!$('#main'))return;
  $('#meBtn').innerHTML=`<span>@${esc(me.username)}</span>${avatar(me)}`;
@@ -335,10 +348,10 @@ function renderScripts(){
  else h+=list.map(s=>{const at=Array.isArray(s.media)?s.media:[];const st=scriptStats(s.id);const rank=list.indexOf(s);
  const top=posts.filter(x=>x.script_id===s.id&&/^https:\/\//.test(x.cover_url||'')).sort((a,b)=>(allV(b)||0)-(allV(a)||0))[0];
  const img=at.find(a=>a.kind==='image');
- const thumb=top?`<span class="cwrap"><span class="cth"><img src="${esc(top.cover_url)}" alt="" loading="lazy" referrerpolicy="no-referrer"></span><span class="ctv num"><svg viewBox="0 0 24 24" width="10" height="10" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>${fmtN(allV(top))}</span></span>`:img?`<span class="cth"><img src="${esc(img.url)}" alt="" loading="lazy"></span>`:'';
+ const thumb=top?`<span class="cwrap"><span class="cth"><img src="${esc(top.cover_url)}" alt="" ${rank<6?'':'loading="lazy" '}decoding="async" referrerpolicy="no-referrer"></span><span class="ctv num"><svg viewBox="0 0 24 24" width="10" height="10" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>${fmtN(allV(top))}</span></span>`:img?`<span class="cth"><img src="${esc(img.url)}" alt="" loading="lazy"></span>`:'';
  const mine=uses.some(u=>u.script_id===s.id&&u.creator_id===me.id);const usedN=usersOf(s).size;
  return `<article class="card" data-id="${esc(s.id)}"><div class="tap crow" data-a="open" role="button" tabindex="0" aria-label="Open ${esc(s.title||'script')}">${thumb}<div class="cmain"><div class="ch">${ssort==='top'&&st.v?`<span class="rkb ${rank<3?'top':''}">#${rank+1}</span>`:''}<h3>${esc(s.title||'Untitled')}</h3></div><div class="by">by ${esc(nameOf(prof(s.created_by)))}${st.n?` · <span class="vw num">${fmtN(st.v)} views</span>`:''}</div><div class="body">${esc(s.body)}</div></div></div><div class="row"><button class="btn red" data-a="copy">Copy</button>${s.created_by===me.id?'':`<button class="btn ${mine?'used':''}" data-a="used" aria-pressed="${mine}">${mine?'✓ Used':'Mark used'}</button>`}${canEditScript(s)?'<button class="btn ghost" data-a="edit">Edit</button><button class="btn ghost" data-a="del">Delete</button>':''}<span class="meta">${st.n?st.n+' video'+(st.n>1?'s':'')+' · ':''}${usedN?'Used by '+usedN+' · ':''}${ago(s.created_at)}</span></div></article>`}).join('');
- const m=$('#main'),had=document.activeElement?.id==='q';m.innerHTML=h;
+ const m=$('#main'),had=document.activeElement?.id==='q';setMain(h);
  const qi=$('#q');qi.value=q;if(had){qi.focus();qi.setSelectionRange(q.length,q.length)}
  if(focusScript){const id=focusScript;focusScript=null;const c=m.querySelector(`.card[data-id="${CSS.escape(id)}"]`);if(c){c.scrollIntoView({block:'center'});c.classList.add('flash')}const s=scripts.find(x=>x.id===id);if(s)setTimeout(()=>scriptView(s),250)}
 }
@@ -564,7 +577,7 @@ function renderPnl(){
  const yr=rows.filter(x=>x.day.startsWith(cy+'-')).reduce((s,x)=>s+Number(x.amount),0),at=rows.reduce((s,x)=>s+Number(x.amount),0);
  const sel=!isAdmin()?'<p class="sub" style="margin-top:-4px">Only you can see your PnL.</p>':`<select class="f" id="whoSel" style="margin-bottom:12px"><option value="team" ${who==='team'?'selected':''}>Everyone (team total)</option>${[me,...shown().filter(p=>p.id!==me.id)].map(p=>`<option value="${esc(p.id)}" ${who===p.id?'selected':''}>${p.id===me.id?'Me':esc(nameOf(p))} (@${esc(p.username)})</option>`).join('')}</select>`;
  let h=`<div class="mhead"><button class="nav" data-a="prev" aria-label="Previous month">‹</button><h1>${MON[cm]} ${cy}</h1><button class="nav" data-a="next" aria-label="Next month">›</button></div>${sel}`;
- if(!ready){$('#main').innerHTML=h+'<div class="empty"><b>Loading…</b></div>';return}
+ if(!ready){setMain(h+'<div class="empty"><b>Loading…</b></div>');return}
  h+=`<div class="hero"><div class="lbl">Fees and CPA this month</div><div class="big num">${money(tot)}</div><div class="lbl">${logged.length?`${logged.length} day${logged.length>1?'s':''} logged`:'Tap a day to log what came in'}</div><div class="fig"><svg id="cum"></svg></div></div>
  <div class="stats"><div class="st"><span>Best day</span><b class="num pos">${logged.length?short(best):'—'}</b></div><div class="st"><span>Avg day</span><b class="num pos">${logged.length?short(tot/logged.length):'—'}</b></div><div class="st"><span>Days logged</span><b class="num">${logged.length||'—'}</b></div></div>
  <div class="hero"><div class="lbl" style="margin-bottom:4px">By source</div>${byList.length?byList.map(([c,v])=>`<div class="src"><span class="dot" style="background:${catColor(c)}"></span><span class="nm">${esc(c)}</span><span class="bar"><i style="width:${(v/byMax*100).toFixed(1)}%;background:${catColor(c)}"></i></span><span class="v num">${money(v)}</span></div>`).join(''):'<div class="src" style="color:var(--mute)">Nothing logged this month yet.</div>'}</div>
@@ -573,7 +586,7 @@ function renderPnl(){
  const weeks=[];days.forEach(x=>{const w=Math.floor((x.d-1+first)/7);(weeks[w]=weeks[w]||[]).push(x)});
  h+=weeks.map((w,i)=>{const t=w.filter(x=>x.v!==null),s=t.reduce((a,x)=>a+x.v,0);return `<div class="wk"><b>Week ${i+1}</b><span class="when">${MON[cm].slice(0,3)} ${w[0].d}–${w[w.length-1].d}${t.length?' · '+t.length+'d':''}</span><span class="amt num pos">${t.length?money(s):'—'}</span></div>`}).join('')+'</div>';
  h+=`<div class="alltime"><div class="st"><span>${cy} total</span><b class="num pos">${money(yr)}</b></div><div class="st"><span>All-time</span><b class="num pos">${money(at)}</b></div></div>`;
- $('#main').innerHTML=h;
+ setMain(h);
  let run=0;drawCum(logged.map(x=>[x.d,run+=x.v]),dim);
 }
 let ro=null;
@@ -633,7 +646,7 @@ function renderCreators(){
  <div class="hero"><div class="lbh"><span>Creator</span><span class="n">Views</span><span class="n">Used</span><span class="n">Added</span></div>${board.map((x,i)=>`<div class="lb click" data-a="openprof" data-u="${esc(x.p.username)}" role="button" tabindex="0"><span class="rk ${i<3?'top':''}">${i+1}</span>${avatar(x.p,34)}<span class="who" style="flex:1"><b>${esc(nameOf(x.p))}${x.p.id===me.id?' (you)':''}${x.p.role==='admin'?'<span class="badge">ADMIN</span>':''}</b><small>@${esc(x.p.username)}</small></span><span class="n num">${fmt(x.views)}</span><span class="n num">${x.use}</span><span class="n num">${x.add}</span></div>`).join('')}
  ${anyViews?'':'<div class="soon">Tap anyone to see their posts. Views fill in automatically once linked accounts start tracking.</div>'}</div>
  ${isAdmin()?`<h2>Manage creators (${shown().length})</h2><div class="hero">${shown().filter(p=>p.id!==me.id).map(p=>`<div class="lb">${avatar(p,34)}<span class="who" style="flex:1"><b>${esc(nameOf(p))}${p.role==='admin'?'<span class="badge">ADMIN</span>':''}</b><small>@${esc(p.username)} · joined ${new Date(p.created_at).toLocaleDateString('en-US',{month:'short',year:'numeric'})}</small></span><button class="btn ghost" data-a="role" data-id="${esc(p.id)}" style="height:36px;font-size:13px">${p.role==='admin'?'Remove admin':'Make admin'}</button></div>`).join('')||'<div class="lbl" style="padding:8px 2px">No one else yet. Send them the invite link.</div>'}</div>`:''}`;
- $('#main').innerHTML=h;
+ setMain(h);
 }
 function renderSettings(){
  const ic=d=>`<span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${d}</svg></span>`;
@@ -654,7 +667,7 @@ function renderSettings(){
  </div>`;
  if(!standalone)h+=`<p class="stitle">App</p><div class="set"><button class="srow" data-a="${deferredInstall?'install':'howinstall'}">${ic('<rect x="6" y="2" width="12" height="20" rx="3"/><path d="M11 18h2"/>')}<span class="tx">Add to home screen<small>${deferredInstall?'Install Scripture like an app':ios?'Share ⬆︎ then “Add to Home Screen”':'Browser menu ⋮ then “Add to Home screen”'}</small></span><span class="chev">›</span></button></div>`;
  h+=`<div class="set"><button class="srow danger" data-a="signout">${ic('<path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3"/><path d="M10 17l-5-5 5-5M5 12h11"/>')}<span class="tx">Sign out</span></button></div>`;
- $('#main').innerHTML=h;
+ setMain(h);
 }
 /* ---------- Connections ---------- */
 const FN=CFG.SUPABASE_URL+'/functions/v1/social';
@@ -694,7 +707,7 @@ function renderProfile(){
  if(!pa.length&&!list.length)h+=`<div class="empty"><b>No ${PLAT[pv.plat]} accounts linked</b>${mine?'Connect one above. Your #kalshi, #fomo, #ww3 and #war videos show up here automatically.':'This creator hasn’t connected one yet.'}</div>`;
  else if(!list.length)h+=`<div class="empty"><b>No ${PCATS[pv.cat]} posts yet</b>${'Videos with '+(pv.cat==='political'?'#ww3 or #war':'#'+pv.cat)+' in the caption show up here automatically.'}</div>`;
  else h+=`<div class="pgrid">${list.map(x=>`<button class="pt" data-a="post" data-id="${esc(x.id)}" aria-label="${esc((x.caption||'Post').slice(0,80))}, ${fmtN(vOf(x))} views${x.script_id?'':', no script yet'}">${/^https:\/\//.test(x.cover_url||'')?`<img src="${esc(x.cover_url)}" alt="" loading="lazy" referrerpolicy="no-referrer">`:`<span class="ph">${PLAT[x.platform]}</span>`}<span class="shade"></span>${x.script_id?'':'<span class="dot-un" title="No script yet"></span>'}<span class="pv num"><svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>${fmtN(vOf(x))}</span></button>`).join('')}</div>`;
- $('#main').innerHTML=h;
+ setMain(h);
 }
 // Same caption matcher the server uses for auto-linking; here it pre-picks a suggestion.
 const STOPW=new Set('a an the to in on at of and or for is are was were be been this that these those it its just i im my me we our you your he she they them his her their with from by as so but not no yes do did does have has had will would can could should about into out up over what who how why when where all any some more most very really look watch saying says say said'.split(' '));
