@@ -147,6 +147,11 @@ h2{font:800 17px Montserrat,sans-serif;margin:20px 0 10px}
 .day.today{border-color:#fff}.day.g .d{color:#fff}
 .wk,.src,.lb{display:flex;align-items:center;gap:10px;padding:11px 2px;border-top:1px solid var(--line);font-size:14px}
 .toptabs{margin-bottom:10px}
+#sheetBg{z-index:160}
+.un-list{display:flex;flex-direction:column;gap:8px;margin-top:14px}.un{display:flex;align-items:center;gap:8px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 10px 10px 14px}
+.un-n{all:unset;flex:1;min-width:0;cursor:pointer;font-weight:700;font-size:15px;overflow:hidden;text-overflow:ellipsis}.un-n small{display:block;font-weight:500;font-size:12px;color:var(--mute);margin-top:2px}
+.un-p{display:flex;gap:5px;flex:none}.up{font:700 11.5px Inter,sans-serif;padding:6px 7px;border-radius:8px;text-decoration:none;color:#fff;background:var(--card2);white-space:nowrap}
+.up.ok{background:#1f7a4a}.up.no{background:#6b2230;color:#ffb3c0;text-decoration:line-through}.up.q,.up.na{color:var(--mute)}.up.wait{color:var(--mute);animation:pulse 1s infinite}
 #onb{position:absolute;inset:0;z-index:150;background:var(--bg);display:flex;flex-direction:column;animation:scrIn .25s ease}
 .ob-top{display:flex;align-items:center;gap:12px;padding:calc(14px + env(safe-area-inset-top,0px)) 18px 6px}.ob-bar{flex:1;height:5px;border-radius:9px;background:var(--card2);overflow:hidden}.ob-bar span{display:block;height:100%;background:var(--red);border-radius:9px;transition:width .3s}
 .ob-skip{background:none;border:0;color:var(--mute);font-size:14px;font-weight:600;cursor:pointer;padding:6px}
@@ -426,6 +431,7 @@ async function onMainClick(e){
  if(a==='invite')return copy(location.origin);
  if(a==='role'){const p=prof(b.dataset.id);if(!p)return;const nr=p.role==='admin'?'creator':'admin';if(!b.dataset.armed){b.dataset.armed=1;b.textContent=nr==='admin'?'Confirm admin':'Confirm remove';return}
   const {error}=await sb.rpc('set_role',{target:p.id,new_role:nr});toast(error?'Couldn’t change role':nr==='admin'?'Made admin':'Admin removed');return loadProfiles()}
+ if(a==='uname')return unameSheet();
  if(a==='onbrun'){me.onboarding={...(me.onboarding||{}),step:0,done:false,skipped:false};return openOnb(false)}
  if(a==='onbedit'){onbDraft=null;location.hash='onbedit';return}
  if(a==='toptab'){topTab=b.dataset.v;try{localStorage.setItem('topTab',topTab)}catch{}return render()}
@@ -737,6 +743,7 @@ function renderSettings(){
   <button class="srow" data-a="openprof" data-u="${esc(me.username)}">${ic('<rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="9" rx="1.5"/><rect x="3" y="15" width="7" height="6" rx="1.5"/><rect x="14" y="15" width="7" height="6" rx="1.5"/>')}<span class="tx">View my page<small>Your posts and views</small></span><span class="chev">›</span></button>
  </div>
  <p class="stitle">Getting started</p><div class="set">
+  <button class="srow" data-a="uname">${ic('<circle cx="12" cy="12" r="4"/><path d="M16 12v1.5a2.5 2.5 0 0 0 5 0V12a9 9 0 1 0-3.5 7.1"/>')}<span class="tx">Username ideas<small>Names that are free on TikTok, Instagram and Facebook</small></span><span class="chev">›</span></button>
   <button class="srow" data-a="onbrun">${ic('<path d="M5 3v18M5 4h11l-2 4 2 4H5"/>')}<span class="tx">Run the setup guide<small>Account setup steps for new creators</small></span><span class="chev">›</span></button>
   ${isAdmin()?`<button class="srow" data-a="onbedit">${ic('<path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13 7l4 4"/>')}<span class="tx">Edit onboarding<small>Admin · change the steps new creators see</small></span><span class="chev">›</span></button>`:''}
  </div>
@@ -816,12 +823,42 @@ function postSheet(po){
   closeSheet();toast(row.script_id?'Linked to script ✓':'Saved');pv.cat=row.category;loadPosts()};
 }
 
+/* ---------- Username ideas + availability ---------- */
+const UWORDS={kalshi:['kalshi','predicts','odds','markets','calls','picks','bets'],fomo:['fomo','hype','drops','alerts','moves','wins'],political:['politics','news','daily','report','takes','updates','talks'],lifestyle:['life','daily','vlogs','diaries','era','world']};
+const UPROF={tiktok:n=>`https://www.tiktok.com/@${n}`,instagram:n=>`https://www.instagram.com/${n}/`,facebook:n=>`https://www.facebook.com/${n}`};
+// Names that work on all three: lowercase letters, numbers and single dots, 5–24 long, no dot at the start or end.
+const okName=n=>/^[a-z0-9](?:[a-z0-9]|\.(?!\.)){3,22}[a-z0-9]$/.test(n);
+function genNames(raw,cat){const n=(raw||'').toLowerCase().normalize('NFKD').replace(/[^a-z0-9]/g,'').slice(0,14);if(n.length<2)return[];
+ const W=UWORDS[cat]||UWORDS.kalshi,T=[(a,w)=>`${a}.${w}`,(a,w)=>`${w}.${a}`,(a,w)=>`${a}${w}`,(a,w)=>`${a}on${w}`,(a,w)=>`the${a}${w}`,(a,w)=>`${a}.${w.endsWith('s')?w:w+'s'}`,(a,w)=>`${w}with${a}`,(a,w)=>`its${a}.${w}`,(a,w)=>`${a}.${w}.${String(new Date().getFullYear()).slice(2)}`,(a,w)=>`${a}x${w}`];
+ const out=new Set();for(let k=0;k<200&&out.size<12;k++){const t=T[Math.floor(Math.random()*T.length)],w=W[Math.floor(Math.random()*W.length)];const v=t(n,w).replace(/s{3,}/g,'ss');if(okName(v))out.add(v)}return[...out]}
+let unCat=null;
+function unameSheet(){unCat=unCat||(me?.onboarding?.types||[])[0]||'kalshi';
+ openSheet(`<h2 style="margin:0 0 4px">Username ideas</h2><p class="sub" style="margin:0 0 14px">Names that work on TikTok, Instagram and Facebook, checked for you. Tap a platform to double-check it yourself.</p>
+ <label for="unN">Your name or nickname</label><input class="f" id="unN" placeholder="e.g. jonny" value="${esc(sessionStorage.unN||'')}" autocomplete="off" autocapitalize="none" style="min-height:0">
+ <div class="pseg" style="margin:12px 0">${Object.entries(CATS).map(([k,l])=>`<button data-c="${k}" aria-pressed="${unCat===k}">${l}</button>`).join('')}</div>
+ <button class="btn red" id="unGo" style="width:100%">Generate names</button><div id="unList" class="un-list"></div><p class="hint" style="margin-top:10px">“Free” is a best guess: platforms don’t offer an official check, and Instagram often blocks it. Tap the platform to confirm before you make the account.</p>`);
+ sh.querySelectorAll('.pseg button').forEach(b=>b.onclick=()=>{unCat=b.dataset.c;sh.querySelectorAll('.pseg button').forEach(x=>x.setAttribute('aria-pressed',x===b))});
+ const go=()=>{const v=$('#unN').value;sessionStorage.unN=v;const names=genNames(v,unCat);if(!names.length){$('#unList').innerHTML='<p class="hint">Type at least 2 letters of your name.</p>';return}showNames(names);$('#unGo').textContent='More names'};
+ $('#unGo').onclick=go;$('#unN').onkeydown=e=>{if(e.key==='Enter')go()}}
+const pill=(p,n,st)=>{const L={tiktok:'TT',instagram:'IG',facebook:'FB'}[p],S={free:['ok','✓'],taken:['no','✕'],invalid:['na','–'],unknown:['q','?'],checking:['wait','…']}[st]||['q','?'];
+ return `<a class="up ${S[0]}" href="${UPROF[p](n)}" target="_blank" rel="noopener" title="${p}: ${st}">${L} ${S[1]}</a>`};
+async function showNames(names){const L=$('#unList');if(!L)return;
+ const row=(n,r)=>`<div class="un" data-n="${n}"><button class="un-n" data-copy="${n}">@${n}<small>${r&&Object.values(r).every(v=>v==='free')?'Free everywhere ✓':'Tap to copy'}</small></button><div class="un-p">${['tiktok','instagram','facebook'].map(p=>pill(p,n,r?r[p]:'checking')).join('')}</div></div>`;
+ L.innerHTML=names.map(n=>row(n)).join('');
+ L.onclick=e=>{const b=e.target.closest('[data-copy]');if(b){navigator.clipboard?.writeText(b.dataset.copy).then(()=>toast('Copied @'+b.dataset.copy),()=>{})}};
+ try{const {results}=await callFn('/check-username',{names});
+  const order=names.map(n=>({n,r:results?.[n]})).sort((a,b)=>score(b.r)-score(a.r));
+  if($('#unList')===L)L.innerHTML=order.map(x=>row(x.n,x.r||{tiktok:'unknown',instagram:'unknown',facebook:'unknown'})).join('')}
+ catch{L.querySelectorAll('.up.wait').forEach(a=>{a.className='up q';a.textContent=a.textContent.replace('…','?')})}}
+const score=r=>!r?0:Object.values(r).reduce((s,v)=>s+(v==='free'?2:v==='unknown'||v==='invalid'?1:-5),0);
+
 /* ---------- Onboarding (new creators) + admin editor ---------- */
 // The steps live in app_config.onboarding so an admin can edit them in the app (Settings → Edit onboarding).
 // Each step: {id, kind:'choice'|'guide'|'connect'|'done', title, body, checklist:[], options:[{value,label,desc}], only:[categories], image}
 const ONB_DEFAULT={steps:[
  {id:'type',kind:'choice',title:'What type of account are you making?',body:'Pick what this account will post. You can pick more than one.',multi:true,
   options:[{value:'kalshi',label:'Kalshi',desc:'Prediction-market and money content'},{value:'fomo',label:'FOMO',desc:'Urgency and hype content'},{value:'political',label:'Political',desc:'News reactions and politics'},{value:'lifestyle',label:'Lifestyle',desc:'Day-in-the-life content'}]},
+ {id:'names',kind:'names',title:'Pick your username',body:'Use the same name on every platform so people can find you. Get ideas that are free everywhere:'},
  {id:'tiktok',kind:'guide',title:'Set up your TikTok',body:'Make a fresh TikTok just for this content.',checklist:['Sign up with a new email (not your personal account)','Pick a username that fits the niche','Add a profile picture and a one-line bio','Settings → Account → switch to a Creator or Business account','Watch and like videos in your niche for a day before posting']},
  {id:'instagram',kind:'guide',title:'Set up your Instagram',body:'Use the same name as your TikTok so people can find you.',checklist:['Create a new Instagram with the same username','Settings → Account type and tools → Switch to professional account → Creator','Add the same picture and bio','Post 2–3 Reels before you start using scripts']},
  {id:'facebook',kind:'guide',title:'Set up your Facebook Page',body:'Optional, but more views for the same video.',checklist:['Create a Facebook Page with the same name','Add the same picture','Turn on Reels for the Page']},
@@ -843,6 +880,7 @@ function drawOnb(){
  if(s.image)body+=`<img class="ob-img" src="${esc(s.image)}" alt="">`;
  if(s.kind==='choice')body+=`<div class="ob-opts">${(s.options||[]).map(o=>`<button class="ob-opt" data-v="${esc(o.value)}" aria-pressed="${sel.has(o.value)}"><b>${esc(o.label)}</b>${o.desc?`<span>${esc(o.desc)}</span>`:''}<i></i></button>`).join('')}</div>`;
  if(s.checklist?.length)body+=`<div class="ob-list">${s.checklist.map((c,k)=>`<button class="ob-chk" data-k="${s.id}:${k}" aria-pressed="${!!tick[s.id+':'+k]}"><i></i><span>${esc(c)}</span></button>`).join('')}</div>`;
+ if(s.kind==='names')body+=`<button class="btn red" id="obNames" style="width:100%;margin-bottom:12px">Get username ideas</button>`;
  if(s.kind==='connect')body+=`<div class="ob-list">${Object.keys(PLAT).filter(k=>LIVE_PLAT[k]).map(k=>{const n=accounts.filter(a=>a.creator_id===me.id&&a.platform===k).length;return `<button class="ob-con" data-p="${k}"><span class="ic" style="color:${PCOL[k]}">${PLAT[k].slice(0,2).toUpperCase()}</span><span>${n?`${PLAT[k]} connected (${n})`:'Connect '+PLAT[k]}</span><em>${n?'＋ another':'›'}</em></button>`}).join('')}</div>`;
  const canNext=s.kind!=='choice'||sel.size>0;
  el.innerHTML=`<div class="ob-top"><div class="ob-bar"><span style="width:${Math.round((i+1)/steps.length*100)}%"></span></div>${s.kind!=='done'?`<button class="ob-skip">${onbPreview?'Close preview':'Skip'}</button>`:''}</div>
@@ -850,6 +888,7 @@ function drawOnb(){
  <div class="ob-f">${i>0?'<button class="btn ob-back">Back</button>':''}<button class="btn red ob-next" ${canNext?'':'disabled'}>${s.kind==='done'?'Start using Scripture':s.kind==='connect'?'Next':'Continue'}</button></div>`;
  el.querySelectorAll('.ob-opt').forEach(b=>b.onclick=()=>{const v=b.dataset.v;if(s.multi){sel.has(v)?sel.delete(v):sel.add(v)}else{sel.clear();sel.add(v)}saveOnb({types:[...sel]});drawOnb()});
  el.querySelectorAll('.ob-chk').forEach(b=>b.onclick=()=>{const t={...(onbState.ticks||{})};t[b.dataset.k]=!t[b.dataset.k];saveOnb({ticks:t});drawOnb()});
+ const nb=el.querySelector('#obNames');if(nb)nb.onclick=()=>unameSheet();
  el.querySelectorAll('.ob-con').forEach(b=>b.onclick=async()=>{if(onbPreview)return toast('Connect is off in preview');await saveOnb({step:i});connectPlatform(b.dataset.p,b)});
  el.querySelector('.ob-next').onclick=()=>{if(s.kind==='done')return finishOnb();saveOnb({step:i+1});drawOnb();el.querySelector('.ob-c').scrollTop=0};
  const bk=el.querySelector('.ob-back');if(bk)bk.onclick=()=>{saveOnb({step:i-1});drawOnb()};
@@ -862,7 +901,7 @@ let onbDraft=null;
 async function renderOnbEdit(){
  if(!isAdmin()){location.hash='settings';return}
  if(!onbDraft){await loadOnbCfg();onbDraft=JSON.parse(JSON.stringify(onbCfg))}
- const K={choice:'Question (pick options)',guide:'Guide (text + checklist)',connect:'Connect accounts',done:'Finish screen'};
+ const K={choice:'Question (pick options)',guide:'Guide (text + checklist)',names:'Username ideas',connect:'Connect accounts',done:'Finish screen'};
  let h=`<button class="btn ghost" data-a="back" style="margin-left:-10px">‹ Settings</button><h1>Edit onboarding</h1><p class="sub">What new creators see after they sign up. Changes go live for everyone when you tap Save.</p>
  <div class="oe-bar"><button class="btn" id="oePrev">Preview</button><button class="btn red" id="oeSave">Save</button></div>`;
  h+=onbDraft.steps.map((s,i)=>`<div class="hero oe" data-i="${i}">
@@ -872,7 +911,7 @@ async function renderOnbEdit(){
   <label>Text</label><textarea class="f oe-f oe-ta" data-k="body">${esc(s.body||'')}</textarea>
   ${s.kind==='choice'?`<label>Options (one per line: Label | short description)</label><textarea class="f oe-f oe-ta" data-k="options">${esc((s.options||[]).map(o=>o.label+(o.desc?' | '+o.desc:'')).join('\n'))}</textarea>
    <label class="oe-ck"><input type="checkbox" class="oe-f" data-k="multi" ${s.multi?'checked':''}> Allow picking more than one</label>`:''}
-  ${s.kind==='guide'||s.kind==='connect'?`<label>Checklist (one item per line, optional)</label><textarea class="f oe-f oe-ta" data-k="checklist">${esc((s.checklist||[]).join('\n'))}</textarea>`:''}
+  ${s.kind==='guide'||s.kind==='connect'||s.kind==='names'?`<label>Checklist (one item per line, optional)</label><textarea class="f oe-f oe-ta" data-k="checklist">${esc((s.checklist||[]).join('\n'))}</textarea>`:''}
   <label>Picture (optional, e.g. a screenshot showing where to tap)</label><div class="oe-img">${s.image?`<img src="${esc(s.image)}" alt=""><button class="btn ghost" data-m="noimg">Remove</button>`:''}<button class="btn" data-m="img">${s.image?'Change':'Add picture'}</button></div>
   <label>Only show for</label><div class="pseg oe-only">${Object.entries(CATS).map(([k,l])=>`<button data-c="${k}" aria-pressed="${(s.only||[]).includes(k)}">${l}</button>`).join('')}</div><p class="hint">Leave all off to show it to everyone.</p>
  </div>`).join('');

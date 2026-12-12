@@ -301,6 +301,43 @@ async function autoLink() {
   return n;
 }
 
+/* ---------------- Username availability (best effort) ---------------- */
+// No platform has an official "is this name free?" API, so these look at the public profile page.
+// Each returns "free", "taken" or "unknown" (blocked / couldn't tell). The app always offers a link to double-check.
+const UA = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_4 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4 Mobile/15E148 Safari/604.1";
+const nameCache = new Map<string, { v: string; t: number }>();
+async function cached(key: string, f: () => Promise<string>) {
+  const c = nameCache.get(key); if (c && Date.now() - c.t < 10 * 60_000) return c.v;
+  let v = "unknown"; try { v = await f(); } catch { v = "unknown"; }
+  if (v !== "unknown") nameCache.set(key, { v, t: Date.now() });
+  return v;
+}
+function timeoutFetch(url: string, init: RequestInit = {}, ms = 7000) {
+  const c = new AbortController(); const t = setTimeout(() => c.abort(), ms);
+  return fetch(url, { ...init, signal: c.signal }).finally(() => clearTimeout(t));
+}
+const checkTikTok = (n: string) => cached("tt:" + n, async () => {
+  const r = await timeoutFetch(`https://www.tiktok.com/@${n}`, { headers: { "User-Agent": UA, "Accept-Language": "en-US,en;q=0.9" } });
+  const t = await r.text();
+  if (r.status === 404) return "free";
+  if (new RegExp(`"uniqueId":"${n.replace(/\./g, "\\.")}"`, "i").test(t)) return "taken";
+  if (/"statusCode":10221|"statusCode":10202|Couldn.t find this account|user-not-found/i.test(t)) return "free";
+  return "unknown";
+});
+const checkInstagram = (n: string) => cached("ig:" + n, async () => {
+  const r = await timeoutFetch(`https://i.instagram.com/api/v1/users/web_profile_info/?username=${n}`, { headers: { "User-Agent": "Instagram 300.0.0.0 iPhone", "x-ig-app-id": "936619743392459", Accept: "application/json" } });
+  if (r.status === 404) return "free";
+  if (r.ok) { const j = await r.json().catch(() => null); return j?.data?.user ? "taken" : j ? "free" : "unknown"; }
+  return "unknown";
+});
+const checkFacebook = (n: string) => cached("fb:" + n, async () => {
+  if (n.length < 5 || n.includes("_")) return "invalid"; // Facebook names need 5+ characters and no underscores
+  const r = await timeoutFetch(`https://www.facebook.com/${n}`, { headers: { "User-Agent": UA, "Accept-Language": "en-US" }, redirect: "manual" });
+  if (r.status === 404) return "free";
+  if (r.status === 200) { const t = await r.text(); if (/This content isn.t available|page isn.t available|Page Not Found/i.test(t)) return "free"; if (/"userID"|"pageID"|og:title/i.test(t)) return "taken"; }
+  return "unknown";
+});
+
 /* ---------------- Political auto-link by picture ---------------- */
 // Political scripts reuse headlines, so captions can't tell them apart. Instead an AI vision model looks at each
 // unlinked political video's cover and compares the hook clip with each political script's reference picture
@@ -577,6 +614,19 @@ Deno.serve(async (req) => {
         await c.fetch(r2Obj(k), { method: "DELETE" }).catch(() => {});
       }
       return json({ ok: true });
+    }
+
+    if (path === "/check-username" && req.method === "POST") {
+      const user = await userFrom(req);
+      if (!user) return json({ error: "Sign in again" }, 401);
+      const { names = [] } = await req.json().catch(() => ({}));
+      const list = (Array.isArray(names) ? names : []).map((n) => String(n).toLowerCase()).filter((n) => /^[a-z0-9._]{2,30}$/.test(n)).slice(0, 15);
+      const out: Record<string, Record<string, string>> = {};
+      await Promise.all(list.map(async (n) => {
+        const [tiktok, instagram, facebook] = await Promise.all([checkTikTok(n), checkInstagram(n), checkFacebook(n)]);
+        out[n] = { tiktok, instagram, facebook };
+      }));
+      return json({ results: out });
     }
 
     if (path === "/autolink" && req.method === "POST") {
