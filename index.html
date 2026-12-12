@@ -146,6 +146,12 @@ h2{font:800 17px Montserrat,sans-serif;margin:20px 0 10px}
 .day.blank{visibility:hidden}.day .d{font-size:11px;color:var(--mute);font-weight:600}.day .a{font-size:11px;font-weight:700;letter-spacing:-.3px;white-space:nowrap;overflow:hidden}
 .day.today{border-color:#fff}.day.g .d{color:#fff}
 .wk,.src,.lb{display:flex;align-items:center;gap:10px;padding:11px 2px;border-top:1px solid var(--line);font-size:14px}
+.toptabs{margin-bottom:10px}
+.tsum{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:4px 0 12px}.tsum>div{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 10px;display:flex;flex-direction:column;gap:2px}.tsum b{font:800 19px Montserrat,sans-serif}.tsum span{font-size:11.5px;color:var(--mute)}
+.tlist{padding-top:2px;padding-bottom:2px}.trow{all:unset;box-sizing:border-box;width:100%;display:flex;align-items:center;gap:10px;padding:10px 2px;border-top:1px solid var(--line);cursor:pointer}.trow:first-child{border-top:0}.trow:active{opacity:.7}
+.tcv{flex:none;width:38px;aspect-ratio:9/16;border-radius:7px;overflow:hidden;background:#1d1d25}.tcv img{width:100%;height:100%;object-fit:cover;display:block}
+.tm{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}.tm b{font-size:14px;line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.tm small{font-size:12px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.tcat{color:#d7d7e0;font-weight:600}
+.tv{flex:none;font:700 14px Montserrat,sans-serif;min-width:44px;text-align:right}
 .wk:first-of-type,.src:first-of-type,.lb:first-of-type{border-top:0}
 .wk .when{color:var(--mute);font-size:13px}.wk .amt,.lb .v{margin-left:auto;font-weight:700;white-space:nowrap}
 .dot{width:10px;height:10px;border-radius:3px;flex:none}
@@ -321,8 +327,8 @@ function authScreen(mode='in'){
 }
 
 /* ---------- Shell ---------- */
-const ICON={lifestyle:'<path d="M12 3v2M12 19v2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M3 12h2M19 12h2M5.6 18.4 7 17M17 7l1.4-1.4"/><circle cx="12" cy="12" r="4"/>',kalshi:'<path d="M4 19V9M10 19V5M16 19v-7M22 19H2"/>',fomo:'<path d="M12 2c1 4 5 5.5 5 10a5 5 0 0 1-10 0c0-2 1-3.5 2-4.5.3 2 1.3 3 2.5 3C11 8 11 5 12 2z"/>',political:'<path d="M3 10h18L12 4 3 10zM5 10v8M9.7 10v8M14.3 10v8M19 10v8M3 20h18"/>',pnl:'<rect x="3" y="4" width="18" height="17" rx="3"/><path d="M3 9h18M8 2v4M16 2v4M7 17l3-3 2 2 4-4"/>',creators:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.5 3.4-5.5 6.5-5.5s5.7 2 6.5 5.5"/><circle cx="17" cy="9" r="2.6"/><path d="M16.5 14.6c2.5.2 4.3 2 5 5"/>'};
-const TABS=[['kalshi','Kalshi'],['fomo','FOMO'],['political','Political'],['lifestyle','Lifestyle'],['pnl','PnL'],['creators','Creators']];
+const ICON={creators:'<path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4zM7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4"/>',lifestyle:'<path d="M12 3v2M12 19v2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M3 12h2M19 12h2M5.6 18.4 7 17M17 7l1.4-1.4"/><circle cx="12" cy="12" r="4"/>',kalshi:'<path d="M4 19V9M10 19V5M16 19v-7M22 19H2"/>',fomo:'<path d="M12 2c1 4 5 5.5 5 10a5 5 0 0 1-10 0c0-2 1-3.5 2-4.5.3 2 1.3 3 2.5 3C11 8 11 5 12 2z"/>',political:'<path d="M3 10h18L12 4 3 10zM5 10v8M9.7 10v8M14.3 10v8M19 10v8M3 20h18"/>',pnl:'<rect x="3" y="4" width="18" height="17" rx="3"/><path d="M3 9h18M8 2v4M16 2v4M7 17l3-3 2 2 4-4"/>'};
+const TABS=[['kalshi','Kalshi'],['fomo','FOMO'],['political','Political'],['lifestyle','Lifestyle'],['pnl','PnL'],['creators','Top']];
 function shell(){
  $('#app').innerHTML=`<header class="hdr"><span class="logo">scripture</span><button class="me" id="meBtn" aria-label="Settings"></button></header>
  <main id="main" aria-live="polite"></main>
@@ -396,6 +402,8 @@ async function onMainClick(e){
  if(a==='invite')return copy(location.origin);
  if(a==='role'){const p=prof(b.dataset.id);if(!p)return;const nr=p.role==='admin'?'creator':'admin';if(!b.dataset.armed){b.dataset.armed=1;b.textContent=nr==='admin'?'Confirm admin':'Confirm remove';return}
   const {error}=await sb.rpc('set_role',{target:p.id,new_role:nr});toast(error?'Couldn’t change role':nr==='admin'?'Made admin':'Admin removed');return loadProfiles()}
+ if(a==='toptab'){topTab=b.dataset.v;try{localStorage.setItem('topTab',topTab)}catch{}return render()}
+ if(a==='topcat'){topCat=b.dataset.c;return render()}
  if(a==='per'){per=b.dataset.v;try{localStorage.setItem('per',per)}catch{}return loadGains()}
  if(a==='ssort'){ssort=b.dataset.v;return render()}
  if(a==='openprof'){location.hash='u-'+b.dataset.u;$('#main').scrollTop=0;return}
@@ -660,14 +668,30 @@ let sheetRefresh=null;
 /* ---------- Creators ---------- */
 // Whoever added a script counts as having used it, plus everyone who marked it used.
 const usersOf=s=>{const u=new Set(uses.filter(x=>x.script_id===s.id).map(x=>x.creator_id));if(s.created_by)u.add(s.created_by);return u};
+// "Top" tab: best scripts across every category (default), creators leaderboard one tap away.
+let topTab='scripts',topCat='all';try{topTab=localStorage.getItem('topTab')||'scripts'}catch{}
+const topHead=()=>`<h1>Top</h1><p class="sub">${topTab==='scripts'?'Scripts getting the most views':'Creators ranked by views'}${per==='all'?'':' · last '+PER[per]}</p>
+ <div class="perbar toptabs" role="group" aria-label="Show"><button data-a="toptab" data-v="scripts" aria-pressed="${topTab==='scripts'}">Scripts</button><button data-a="toptab" data-v="creators" aria-pressed="${topTab==='creators'}">Creators</button></div>${perBar()}`;
+function topScripts(){
+ const rows=scripts.filter(s=>topCat==='all'||s.cat===topCat).map(s=>{const ps=posts.filter(x=>x.script_id===s.id);const v=ps.reduce((a,x)=>a+(vOf(x)||0),0);
+  const best=ps.filter(x=>/^https:\/\//.test(x.cover_url||'')).sort((a,b)=>(vOf(b)||0)-(vOf(a)||0))[0]||null;
+  return {s,v,n:ps.length,best,bp:best&&profiles.find(p=>p.id===best.creator_id)}}).sort((a,b)=>b.v-a.v||b.n-a.n||new Date(b.s.created_at)-new Date(a.s.created_at));
+ let h=`<div class="pseg"><button data-a="topcat" data-c="all" aria-pressed="${topCat==='all'}">All</button>${Object.entries(CATS).map(([k,l])=>`<button data-a="topcat" data-c="${k}" aria-pressed="${topCat===k}">${l}</button>`).join('')}</div>`;
+ if(!ready)return h+'<div class="empty"><b>Loading…</b></div>';
+ if(!rows.length)return h+'<div class="empty"><b>No scripts yet</b>Add one with + in any category.</div>';
+ const tot=rows.reduce((a,r)=>a+r.v,0);
+ h+=`<div class="tsum"><div><b class="num">${fmtN(tot)}</b><span>views</span></div><div><b class="num">${rows.filter(r=>r.n).length}</b><span>scripts in use</span></div><div><b class="num">${rows.reduce((a,r)=>a+r.n,0)}</b><span>linked videos</span></div></div>`;
+ return h+`<div class="hero tlist">${rows.map((r,i)=>`<button class="trow" data-a="goscript" data-id="${esc(r.s.id)}"><span class="rk ${i<3&&r.v?'top':''}">${i+1}</span><span class="tcv">${r.best?`<img src="${esc(r.best.cover_url)}" alt="" ${i<8?'':'loading="lazy" '}decoding="async" referrerpolicy="no-referrer">`:''}</span><span class="tm"><b>${esc(r.s.title||'Untitled')}</b><small><span class="tcat">${CATS[r.s.cat]}</span> · ${r.n?`${r.n} video${r.n>1?'s':''}`:'no videos yet'}${r.bp?` · top by @${esc(r.bp.username)}`:''}</small></span><span class="tv num">${r.n?fmtN(r.v):'—'}</span></button>`).join('')}</div>`}
 function renderCreators(){
  const added={},used={};scripts.forEach(s=>{if(s.created_by)added[s.created_by]=(added[s.created_by]||0)+1;for(const id of usersOf(s))used[id]=(used[id]||0)+1});
  const fmt=n=>n==null?'—':Number(n)>=1e6?(n/1e6).toFixed(1).replace(/\.0$/,'')+'M':Number(n)>=1e3?(n/1e3).toFixed(1).replace(/\.0$/,'')+'k':String(n);
  const board=profiles.filter(p=>!p.hidden).map(p=>({p,views:posts.some(x=>x.creator_id===p.id&&x.views!=null)?userViews(p.id):null,add:added[p.id]||0,use:used[p.id]||0})).sort((a,b)=>(b.views??-1)-(a.views??-1)||b.use-a.use||b.add-a.add);
  const anyViews=board.some(x=>x.views!=null);
- let h=installCard()+`<div class="hero" style="display:flex;gap:14px;align-items:center"><button class="avbtn" data-a="editname" aria-label="Change profile photo">${avatar(me,56)}<span class="cam">＋</span></button><div style="flex:1;min-width:0"><div style="font:800 20px Montserrat,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(nameOf(me))}${isAdmin()?'<span class="badge">ADMIN</span>':''}</div><div class="lbl">@${esc(me.username)} · ${fmtN(userViews(me.id))} views · ${used[me.id]||0} scripts used</div></div><button class="btn" data-a="openprof" data-u="${esc(me.username)}" style="height:38px">My page</button></div>
- <h1 style="margin-top:22px">Leaderboard</h1><p class="sub">Ranked by views${per==='all'?'':' in the last '+PER[per]}${anyViews?'':' (scripts used until views are connected)'}</p>${perBar()}
- <div class="hero"><div class="lbh"><span>Creator</span><span class="n">Views</span><span class="n">Used</span><span class="n">Added</span></div>${board.map((x,i)=>`<div class="lb click" data-a="openprof" data-u="${esc(x.p.username)}" role="button" tabindex="0"><span class="rk ${i<3?'top':''}">${i+1}</span>${avatar(x.p,34)}<span class="who" style="flex:1"><b>${esc(nameOf(x.p))}${x.p.id===me.id?' (you)':''}${x.p.role==='admin'?'<span class="badge">ADMIN</span>':''}</b><small>@${esc(x.p.username)}</small></span><span class="n num">${fmt(x.views)}</span><span class="n num">${x.use}</span><span class="n num">${x.add}</span></div>`).join('')}
+ const meCard=`<div class="hero" style="display:flex;gap:14px;align-items:center"><button class="avbtn" data-a="editname" aria-label="Change profile photo">${avatar(me,56)}<span class="cam">＋</span></button><div style="flex:1;min-width:0"><div style="font:800 20px Montserrat,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(nameOf(me))}${isAdmin()?'<span class="badge">ADMIN</span>':''}</div><div class="lbl">@${esc(me.username)} · ${fmtN(userViews(me.id))} views · ${used[me.id]||0} scripts used</div></div><button class="btn" data-a="openprof" data-u="${esc(me.username)}" style="height:38px">My page</button></div>`;
+ let h=installCard()+topHead();
+ if(topTab==='scripts')h+=topScripts();
+ else h+=meCard+`
+ <div class="hero" style="margin-top:14px"><div class="lbh"><span>Creator</span><span class="n">Views</span><span class="n">Used</span><span class="n">Added</span></div>${board.map((x,i)=>`<div class="lb click" data-a="openprof" data-u="${esc(x.p.username)}" role="button" tabindex="0"><span class="rk ${i<3?'top':''}">${i+1}</span>${avatar(x.p,34)}<span class="who" style="flex:1"><b>${esc(nameOf(x.p))}${x.p.id===me.id?' (you)':''}${x.p.role==='admin'?'<span class="badge">ADMIN</span>':''}</b><small>@${esc(x.p.username)}</small></span><span class="n num">${fmt(x.views)}</span><span class="n num">${x.use}</span><span class="n num">${x.add}</span></div>`).join('')}
  ${anyViews?'':'<div class="soon">Tap anyone to see their posts. Views fill in automatically once linked accounts start tracking.</div>'}</div>
  ${isAdmin()?`<h2>Manage creators (${shown().length})</h2><div class="hero">${shown().filter(p=>p.id!==me.id).map(p=>`<div class="lb">${avatar(p,34)}<span class="who" style="flex:1"><b>${esc(nameOf(p))}${p.role==='admin'?'<span class="badge">ADMIN</span>':''}</b><small>@${esc(p.username)} · joined ${new Date(p.created_at).toLocaleDateString('en-US',{month:'short',year:'numeric'})}</small></span><button class="btn ghost" data-a="role" data-id="${esc(p.id)}" style="height:36px;font-size:13px">${p.role==='admin'?'Remove admin':'Make admin'}</button></div>`).join('')||'<div class="lbl" style="padding:8px 2px">No one else yet. Send them the invite link.</div>'}</div>`:''}`;
  setMain(h);
