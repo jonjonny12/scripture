@@ -165,8 +165,8 @@ h2{font:800 17px Montserrat,sans-serif;margin:20px 0 10px}
 .tab{background:none;border:0;display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 0;min-height:52px;font-size:10.5px;font-weight:600;color:var(--mute);cursor:pointer;border-radius:12px}
 .tab svg{width:23px;height:23px}
 /* FOMO partner logo, tinted like the other tab icons */
-.tmask{width:23px;height:23px;display:block;background:currentColor}/* Kalshi's logo is its name, so that tab shows the wordmark alone */
-.tab.wm{justify-content:center}.tmask.kalshi{-webkit-mask:url(icons/kalshi-mark.png) center/contain no-repeat;mask:url(icons/kalshi-mark.png) center/contain no-repeat;width:54px;height:17px}
+.tmask{width:23px;height:23px;display:block;background:currentColor}/* Kalshi partner app icon: the box with the name cut out */
+.tmask.kalshi{-webkit-mask:url(icons/kalshi-tile.png) center/contain no-repeat;mask:url(icons/kalshi-tile.png) center/contain no-repeat;width:22px;height:22px;margin:.5px 0}
 .tmask.fomo{-webkit-mask:url(icons/fomo-mark.png) center/27px auto no-repeat;mask:url(icons/fomo-mark.png) center/27px auto no-repeat}.tab[aria-current=page]{color:#fff}.tab[aria-current=page] svg,.tab[aria-current=page] .tmask{color:var(--red)}
 .fab{position:absolute;right:18px;bottom:calc(84px + var(--sb));width:56px;height:56px;border-radius:18px;border:0;background:var(--red);color:#fff;font-size:28px;line-height:1;box-shadow:0 10px 24px #fe2c5555;cursor:pointer;z-index:11;display:none}
 .fab.on{display:block}
@@ -303,7 +303,7 @@ function shell(){
  $('#app').innerHTML=`<header class="hdr"><span class="logo">scripture</span><button class="me" id="meBtn" aria-label="Settings"></button></header>
  <main id="main" aria-live="polite"></main>
  <button class="fab" id="fab" aria-label="Add script">+</button>
- <nav class="tabs" id="tabs">${TABS.map(([v,l])=>`<button class="tab${v==='kalshi'?' wm':''}" data-v="${v}" aria-label="${l}">${v==='fomo'||v==='kalshi'?`<span class="tmask ${v}"></span>`:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICON[v]}</svg>`}${v==='kalshi'?'':l}</button>`).join('')}</nav>`;
+ <nav class="tabs" id="tabs">${TABS.map(([v,l])=>`<button class="tab" data-v="${v}">${v==='fomo'||v==='kalshi'?`<span class="tmask ${v}"></span>`:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICON[v]}</svg>`}${l}</button>`).join('')}</nav>`;
  $('#tabs').onclick=e=>{const t=e.target.closest('.tab');if(t){q='';location.hash=t.dataset.v;$('#main').scrollTop=0}};
  $('#meBtn').onclick=()=>{location.hash='settings';$('#main').scrollTop=0};
  $('#fab').onclick=()=>scriptSheet(null);
