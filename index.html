@@ -147,6 +147,22 @@ h2{font:800 17px Montserrat,sans-serif;margin:20px 0 10px}
 .day.today{border-color:#fff}.day.g .d{color:#fff}
 .wk,.src,.lb{display:flex;align-items:center;gap:10px;padding:11px 2px;border-top:1px solid var(--line);font-size:14px}
 .toptabs{margin-bottom:10px}
+#onb{position:absolute;inset:0;z-index:150;background:var(--bg);display:flex;flex-direction:column;animation:scrIn .25s ease}
+.ob-top{display:flex;align-items:center;gap:12px;padding:calc(14px + env(safe-area-inset-top,0px)) 18px 6px}.ob-bar{flex:1;height:5px;border-radius:9px;background:var(--card2);overflow:hidden}.ob-bar span{display:block;height:100%;background:var(--red);border-radius:9px;transition:width .3s}
+.ob-skip{background:none;border:0;color:var(--mute);font-size:14px;font-weight:600;cursor:pointer;padding:6px}
+.ob-c{flex:1;overflow:auto;padding:14px 20px 20px}.ob-n{color:var(--mute);font-size:13px;margin:0 0 6px}.ob-c h1{font-size:26px;line-height:1.15;margin:0 0 10px}.ob-b{color:#c9c9d3;font-size:15.5px;line-height:1.5;margin:0 0 16px;white-space:pre-line}
+.ob-img{width:100%;border-radius:14px;margin:0 0 16px;border:1px solid var(--line)}
+.ob-opts,.ob-list{display:flex;flex-direction:column;gap:10px}
+.ob-opt{position:relative;text-align:left;background:var(--card);border:1.5px solid var(--line);border-radius:16px;padding:15px 48px 15px 16px;cursor:pointer;color:inherit;display:flex;flex-direction:column;gap:3px}.ob-opt b{font-size:17px}.ob-opt span{color:var(--mute);font-size:13.5px}
+.ob-opt i{position:absolute;right:16px;top:50%;width:22px;height:22px;margin-top:-11px;border-radius:50%;border:2px solid #555}.ob-opt[aria-pressed=true]{border-color:var(--red);background:#ff3b5c14}.ob-opt[aria-pressed=true] i{border-color:var(--red);background:var(--red);box-shadow:inset 0 0 0 4px var(--card)}
+.ob-chk{display:flex;gap:12px;align-items:flex-start;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:13px 14px;cursor:pointer;color:inherit;font-size:15px;line-height:1.4}
+.ob-chk i{flex:none;width:22px;height:22px;border-radius:7px;border:2px solid #555;margin-top:-1px;display:grid;place-items:center}.ob-chk[aria-pressed=true] i{background:#2fbf71;border-color:#2fbf71}.ob-chk[aria-pressed=true] i::after{content:'✓';color:#fff;font-size:14px;font-style:normal;font-weight:800}.ob-chk[aria-pressed=true] span{color:var(--mute);text-decoration:line-through}
+.ob-con{display:flex;align-items:center;gap:12px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;cursor:pointer;color:inherit;font-size:15.5px;font-weight:600;text-align:left}.ob-con .ic{width:34px;height:34px;border-radius:10px;background:var(--card2);display:grid;place-items:center;font:800 11px Inter}.ob-con span:nth-child(2){flex:1}.ob-con em{font-style:normal;color:var(--mute);font-size:13px}
+.ob-f{display:flex;gap:10px;padding:12px 20px calc(16px + var(--sb,0px));border-top:1px solid var(--line)}.ob-f .btn{height:50px;font-size:16px}.ob-f .ob-next{flex:1}.ob-f .ob-next:disabled{opacity:.4}
+.oe-bar{display:flex;gap:10px;position:sticky;top:0;z-index:2;background:var(--bg);padding:8px 0 12px}.oe-bar .btn{flex:1}
+.oe{display:flex;flex-direction:column;gap:6px;margin-bottom:12px}.oe label{font-size:12.5px;color:var(--mute);margin-top:6px}.oe .f{min-height:0;font-size:15px;padding:10px 12px}.oe .oe-ta{min-height:76px}
+.oe-h{display:flex;justify-content:space-between;align-items:center}.oe-h .btn{height:32px;padding:0 9px;font-size:15px}.oe-ck{display:flex!important;gap:8px;align-items:center;color:#ddd!important;font-size:14px!important}
+.oe-img{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.oe-img img{width:64px;height:64px;object-fit:cover;border-radius:10px}
 .tsum{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:4px 0 12px}.tsum>div{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 10px;display:flex;flex-direction:column;gap:2px}.tsum b{font:800 19px Montserrat,sans-serif}.tsum span{font-size:11.5px;color:var(--mute)}
 .tlist{padding-top:2px;padding-bottom:2px}.trow{all:unset;box-sizing:border-box;width:100%;display:flex;align-items:center;gap:10px;padding:10px 2px;border-top:1px solid var(--line);cursor:pointer}.trow:first-child{border-top:0}.trow:active{opacity:.7}
 .tcv{flex:none;width:38px;aspect-ratio:9/16;border-radius:7px;overflow:hidden;background:#1d1d25}.tcv img{width:100%;height:100%;object-fit:cover;display:block}
@@ -348,7 +364,7 @@ function shell(){
  $('#main').addEventListener('click',onMainClick);
  $('#main').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches('.tap'))e.target.click()});
 }
-function route(){const h=location.hash.slice(1);if(h.startsWith('u-')){const u=h.slice(2);if(pv.user!==u){pv.user=u;pv.acct='all'}view='profile'}else view=(TABS.some(t=>t[0]===h)||h==='settings')?h:'kalshi';render()}
+function route(){const h=location.hash.slice(1);if(h.startsWith('u-')){const u=h.slice(2);if(pv.user!==u){pv.user=u;pv.acct='all'}view='profile'}else view=(TABS.some(t=>t[0]===h)||h==='settings'||h==='onbedit')?h:'kalshi';render()}
 window.addEventListener('hashchange',()=>{if(me)route()});
 // Smooth screen updates: skip redraws that change nothing (background syncs used to re-flash every cover),
 // slide in only when you actually switch screens, and fade covers in once they've loaded.
@@ -367,6 +383,7 @@ function render(){
  if(view==='pnl')return renderPnl();
  if(view==='creators')return renderCreators();
  if(view==='settings')return renderSettings();
+ if(view==='onbedit')return renderOnbEdit();
  if(view==='profile')return renderProfile();
  renderScripts();
 }
@@ -409,12 +426,14 @@ async function onMainClick(e){
  if(a==='invite')return copy(location.origin);
  if(a==='role'){const p=prof(b.dataset.id);if(!p)return;const nr=p.role==='admin'?'creator':'admin';if(!b.dataset.armed){b.dataset.armed=1;b.textContent=nr==='admin'?'Confirm admin':'Confirm remove';return}
   const {error}=await sb.rpc('set_role',{target:p.id,new_role:nr});toast(error?'Couldn’t change role':nr==='admin'?'Made admin':'Admin removed');return loadProfiles()}
+ if(a==='onbrun'){me.onboarding={...(me.onboarding||{}),step:0,done:false,skipped:false};return openOnb(false)}
+ if(a==='onbedit'){onbDraft=null;location.hash='onbedit';return}
  if(a==='toptab'){topTab=b.dataset.v;try{localStorage.setItem('topTab',topTab)}catch{}return render()}
  if(a==='topcat'){topCat=b.dataset.c;return render()}
  if(a==='per'){per=b.dataset.v;try{localStorage.setItem('per',per)}catch{}return loadGains()}
  if(a==='ssort'){ssort=b.dataset.v;return render()}
  if(a==='openprof'){location.hash='u-'+b.dataset.u;$('#main').scrollTop=0;return}
- if(a==='back'){if(history.length>1)history.back();else location.hash='creators';return}
+ if(a==='back'){if(view==='onbedit'){location.hash='settings';return}if(history.length>1)history.back();else location.hash='creators';return}
  if(a==='plat'){pv.plat=b.dataset.p;pv.acct='all';return render()}
  if(a==='acct'){pv.acct=b.dataset.id;return render()}
  if(a==='pcat'){pv.cat=b.dataset.c;return render()}
@@ -717,6 +736,10 @@ function renderSettings(){
   ${accounts.some(x=>x.creator_id===me.id&&x.status==='connected')?`<button class="srow" data-a="syncnow">${ic('<path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/>')}<span class="tx">Refresh views now<small>Views also update automatically every hour</small></span></button>`:''}
   <button class="srow" data-a="openprof" data-u="${esc(me.username)}">${ic('<rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="9" rx="1.5"/><rect x="3" y="15" width="7" height="6" rx="1.5"/><rect x="14" y="15" width="7" height="6" rx="1.5"/>')}<span class="tx">View my page<small>Your posts and views</small></span><span class="chev">›</span></button>
  </div>
+ <p class="stitle">Getting started</p><div class="set">
+  <button class="srow" data-a="onbrun">${ic('<path d="M5 3v18M5 4h11l-2 4 2 4H5"/>')}<span class="tx">Run the setup guide<small>Account setup steps for new creators</small></span><span class="chev">›</span></button>
+  ${isAdmin()?`<button class="srow" data-a="onbedit">${ic('<path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13 7l4 4"/>')}<span class="tx">Edit onboarding<small>Admin · change the steps new creators see</small></span><span class="chev">›</span></button>`:''}
+ </div>
  <p class="stitle">Invite</p><div class="set">
   <button class="srow" data-a="invite">${ic('<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>')}<span class="tx">Copy invite link<small>${esc(location.host)}</small></span><span class="chev">›</span></button>
  </div>`;
@@ -791,6 +814,89 @@ function postSheet(po){
   const {error}=await sb.from('posts').update(row).eq('id',po.id);
   if(error){$('#me2').textContent='Couldn’t save. '+error.message;return}
   closeSheet();toast(row.script_id?'Linked to script ✓':'Saved');pv.cat=row.category;loadPosts()};
+}
+
+/* ---------- Onboarding (new creators) + admin editor ---------- */
+// The steps live in app_config.onboarding so an admin can edit them in the app (Settings → Edit onboarding).
+// Each step: {id, kind:'choice'|'guide'|'connect'|'done', title, body, checklist:[], options:[{value,label,desc}], only:[categories], image}
+const ONB_DEFAULT={steps:[
+ {id:'type',kind:'choice',title:'What type of account are you making?',body:'Pick what this account will post. You can pick more than one.',multi:true,
+  options:[{value:'kalshi',label:'Kalshi',desc:'Prediction-market and money content'},{value:'fomo',label:'FOMO',desc:'Urgency and hype content'},{value:'political',label:'Political',desc:'News reactions and politics'},{value:'lifestyle',label:'Lifestyle',desc:'Day-in-the-life content'}]},
+ {id:'tiktok',kind:'guide',title:'Set up your TikTok',body:'Make a fresh TikTok just for this content.',checklist:['Sign up with a new email (not your personal account)','Pick a username that fits the niche','Add a profile picture and a one-line bio','Settings → Account → switch to a Creator or Business account','Watch and like videos in your niche for a day before posting']},
+ {id:'instagram',kind:'guide',title:'Set up your Instagram',body:'Use the same name as your TikTok so people can find you.',checklist:['Create a new Instagram with the same username','Settings → Account type and tools → Switch to professional account → Creator','Add the same picture and bio','Post 2–3 Reels before you start using scripts']},
+ {id:'facebook',kind:'guide',title:'Set up your Facebook Page',body:'Optional, but more views for the same video.',checklist:['Create a Facebook Page with the same name','Add the same picture','Turn on Reels for the Page']},
+ {id:'tags',kind:'guide',title:'Always tag your posts',body:'Scripture tracks your views by hashtag. Put the tag for your category in every caption:',checklist:['Kalshi → #kalshi','FOMO → #fomo','Political → #ww3 or #war','Lifestyle → #lifestyle']},
+ {id:'connect',kind:'connect',title:'Connect your accounts',body:'Link them so your views show up in Scripture automatically. You can also do this later in Settings.'},
+ {id:'done',kind:'done',title:'You’re all set',body:'Pick a script in your category, film it, and post it with your hashtag. Your views will show up here.'}]};
+let onbCfg=null,onbState=null,onbPreview=false;
+async function loadOnbCfg(){try{const {data}=await sb.from('app_config').select('value').eq('key','onboarding').maybeSingle();onbCfg=data?.value?.steps?.length?data.value:ONB_DEFAULT}catch{onbCfg=ONB_DEFAULT}return onbCfg}
+const onbSteps=st=>(onbCfg||ONB_DEFAULT).steps.filter(s=>!s.only?.length||s.only.some(c=>(st.types||[]).includes(c)));
+function needsOnb(){const o=me?.onboarding;return !o||(!o.done&&!o.skipped)}
+async function saveOnb(patch){onbState={...onbState,...patch};if(onbPreview)return;me.onboarding=onbState;await sb.from('profiles').update({onboarding:onbState}).eq('id',me.id)}
+async function openOnb(preview=false){onbPreview=preview;await loadOnbCfg();onbState=preview?{step:0,types:[]}:{step:0,types:[],...(me.onboarding||{})};drawOnb()}
+function closeOnb(){$('#onb')?.remove()}
+function drawOnb(){
+ const steps=onbSteps(onbState);let i=Math.min(onbState.step||0,steps.length-1);const s=steps[i];if(!s)return finishOnb();
+ let el=$('#onb');if(!el){el=document.createElement('div');el.id='onb';$('#phone').appendChild(el)}
+ const tick=onbState.ticks||{},sel=new Set(onbState.types||[]);
+ let body=`<p class="ob-b">${esc(s.body||'')}</p>`;
+ if(s.image)body+=`<img class="ob-img" src="${esc(s.image)}" alt="">`;
+ if(s.kind==='choice')body+=`<div class="ob-opts">${(s.options||[]).map(o=>`<button class="ob-opt" data-v="${esc(o.value)}" aria-pressed="${sel.has(o.value)}"><b>${esc(o.label)}</b>${o.desc?`<span>${esc(o.desc)}</span>`:''}<i></i></button>`).join('')}</div>`;
+ if(s.checklist?.length)body+=`<div class="ob-list">${s.checklist.map((c,k)=>`<button class="ob-chk" data-k="${s.id}:${k}" aria-pressed="${!!tick[s.id+':'+k]}"><i></i><span>${esc(c)}</span></button>`).join('')}</div>`;
+ if(s.kind==='connect')body+=`<div class="ob-list">${Object.keys(PLAT).filter(k=>LIVE_PLAT[k]).map(k=>{const n=accounts.filter(a=>a.creator_id===me.id&&a.platform===k).length;return `<button class="ob-con" data-p="${k}"><span class="ic" style="color:${PCOL[k]}">${PLAT[k].slice(0,2).toUpperCase()}</span><span>${n?`${PLAT[k]} connected (${n})`:'Connect '+PLAT[k]}</span><em>${n?'＋ another':'›'}</em></button>`}).join('')}</div>`;
+ const canNext=s.kind!=='choice'||sel.size>0;
+ el.innerHTML=`<div class="ob-top"><div class="ob-bar"><span style="width:${Math.round((i+1)/steps.length*100)}%"></span></div>${s.kind!=='done'?`<button class="ob-skip">${onbPreview?'Close preview':'Skip'}</button>`:''}</div>
+ <div class="ob-c"><p class="ob-n">${onbPreview?'Preview · ':''}Step ${i+1} of ${steps.length}</p><h1>${esc(s.title||'')}</h1>${body}</div>
+ <div class="ob-f">${i>0?'<button class="btn ob-back">Back</button>':''}<button class="btn red ob-next" ${canNext?'':'disabled'}>${s.kind==='done'?'Start using Scripture':s.kind==='connect'?'Next':'Continue'}</button></div>`;
+ el.querySelectorAll('.ob-opt').forEach(b=>b.onclick=()=>{const v=b.dataset.v;if(s.multi){sel.has(v)?sel.delete(v):sel.add(v)}else{sel.clear();sel.add(v)}saveOnb({types:[...sel]});drawOnb()});
+ el.querySelectorAll('.ob-chk').forEach(b=>b.onclick=()=>{const t={...(onbState.ticks||{})};t[b.dataset.k]=!t[b.dataset.k];saveOnb({ticks:t});drawOnb()});
+ el.querySelectorAll('.ob-con').forEach(b=>b.onclick=async()=>{if(onbPreview)return toast('Connect is off in preview');await saveOnb({step:i});connectPlatform(b.dataset.p,b)});
+ el.querySelector('.ob-next').onclick=()=>{if(s.kind==='done')return finishOnb();saveOnb({step:i+1});drawOnb();el.querySelector('.ob-c').scrollTop=0};
+ const bk=el.querySelector('.ob-back');if(bk)bk.onclick=()=>{saveOnb({step:i-1});drawOnb()};
+ const sk=el.querySelector('.ob-skip');if(sk)sk.onclick=()=>{if(onbPreview)return closeOnb();saveOnb({skipped:true,at:new Date().toISOString()});closeOnb();toast('Skipped. You can run it again from Settings.')};
+}
+function finishOnb(){if(onbPreview){closeOnb();return}saveOnb({done:true,at:new Date().toISOString()});closeOnb();const t=(onbState.types||[])[0];if(t&&CATS[t])location.hash=t;toast('Welcome to Scripture')}
+
+// Admin editor (Settings → Edit onboarding)
+let onbDraft=null;
+async function renderOnbEdit(){
+ if(!isAdmin()){location.hash='settings';return}
+ if(!onbDraft){await loadOnbCfg();onbDraft=JSON.parse(JSON.stringify(onbCfg))}
+ const K={choice:'Question (pick options)',guide:'Guide (text + checklist)',connect:'Connect accounts',done:'Finish screen'};
+ let h=`<button class="btn ghost" data-a="back" style="margin-left:-10px">‹ Settings</button><h1>Edit onboarding</h1><p class="sub">What new creators see after they sign up. Changes go live for everyone when you tap Save.</p>
+ <div class="oe-bar"><button class="btn" id="oePrev">Preview</button><button class="btn red" id="oeSave">Save</button></div>`;
+ h+=onbDraft.steps.map((s,i)=>`<div class="hero oe" data-i="${i}">
+  <div class="oe-h"><b>Step ${i+1}</b><span><button class="btn ghost" data-m="up" ${i?'':'disabled'} aria-label="Move up">↑</button><button class="btn ghost" data-m="down" ${i<onbDraft.steps.length-1?'':'disabled'} aria-label="Move down">↓</button><button class="btn ghost" data-m="del" aria-label="Delete step">✕</button></span></div>
+  <label>Type</label><select class="f oe-f" data-k="kind">${Object.entries(K).map(([k,l])=>`<option value="${k}" ${s.kind===k?'selected':''}>${l}</option>`).join('')}</select>
+  <label>Title</label><input class="f oe-f" data-k="title" value="${esc(s.title||'')}">
+  <label>Text</label><textarea class="f oe-f oe-ta" data-k="body">${esc(s.body||'')}</textarea>
+  ${s.kind==='choice'?`<label>Options (one per line: Label | short description)</label><textarea class="f oe-f oe-ta" data-k="options">${esc((s.options||[]).map(o=>o.label+(o.desc?' | '+o.desc:'')).join('\n'))}</textarea>
+   <label class="oe-ck"><input type="checkbox" class="oe-f" data-k="multi" ${s.multi?'checked':''}> Allow picking more than one</label>`:''}
+  ${s.kind==='guide'||s.kind==='connect'?`<label>Checklist (one item per line, optional)</label><textarea class="f oe-f oe-ta" data-k="checklist">${esc((s.checklist||[]).join('\n'))}</textarea>`:''}
+  <label>Picture (optional, e.g. a screenshot showing where to tap)</label><div class="oe-img">${s.image?`<img src="${esc(s.image)}" alt=""><button class="btn ghost" data-m="noimg">Remove</button>`:''}<button class="btn" data-m="img">${s.image?'Change':'Add picture'}</button></div>
+  <label>Only show for</label><div class="pseg oe-only">${Object.entries(CATS).map(([k,l])=>`<button data-c="${k}" aria-pressed="${(s.only||[]).includes(k)}">${l}</button>`).join('')}</div><p class="hint">Leave all off to show it to everyone.</p>
+ </div>`).join('');
+ h+=`<button class="btn" id="oeAdd" style="width:100%;margin:4px 0 12px">＋ Add a step</button><button class="btn ghost" id="oeReset" style="width:100%">Reset to the starter steps</button><div style="height:40px"></div>`;
+ setMain(h);
+ const m=$('#main');
+ m.querySelectorAll('.oe').forEach(card=>{const i=+card.dataset.i,s=onbDraft.steps[i];
+  card.querySelectorAll('.oe-f').forEach(f=>f.oninput=f.onchange=()=>{const k=f.dataset.k;
+   if(k==='options')s.options=f.value.split('\n').map(x=>x.trim()).filter(Boolean).map(x=>{const [l,...d]=x.split('|');const label=l.trim();const known=Object.entries(CATS).find(([,n])=>n.toLowerCase()===label.toLowerCase());return {value:known?known[0]:label.toLowerCase().replace(/[^a-z0-9]+/g,'-'),label,desc:d.join('|').trim()}});
+   else if(k==='checklist')s.checklist=f.value.split('\n').map(x=>x.trim()).filter(Boolean);
+   else if(k==='multi')s.multi=f.checked;
+   else{s[k]=f.value;if(k==='kind'){onbDraft=onbDraft;lastHTML='';renderOnbEdit()}}});
+  card.querySelectorAll('.oe-only button').forEach(b=>b.onclick=()=>{const c=b.dataset.c,o=new Set(s.only||[]);o.has(c)?o.delete(c):o.add(c);s.only=[...o];b.setAttribute('aria-pressed',o.has(c))});
+  card.querySelectorAll('[data-m]').forEach(b=>b.onclick=async()=>{const a=b.dataset.m,L=onbDraft.steps;
+   if(a==='up'){[L[i-1],L[i]]=[L[i],L[i-1]]}else if(a==='down'){[L[i+1],L[i]]=[L[i],L[i+1]]}else if(a==='del'){if(!b.dataset.armed){b.dataset.armed=1;b.textContent='Delete?';return}L.splice(i,1)}
+   else if(a==='noimg'){delete s.image}
+   else if(a==='img'){const inp=document.createElement('input');inp.type='file';inp.accept='image/*';inp.onchange=async()=>{const f=inp.files[0];if(!f)return;b.textContent='Uploading…';try{const path=`onb-${Date.now()}.${(f.name.split('.').pop()||'jpg').toLowerCase().replace(/[^a-z0-9]/g,'')}`;const {error}=await sb.storage.from('media').upload(path,f,{contentType:f.type});if(error)throw error;s.image=sb.storage.from('media').getPublicUrl(path).data.publicUrl;lastHTML='';renderOnbEdit()}catch(e){toast('Upload failed');b.textContent='Add picture'}};inp.click();return}
+   lastHTML='';renderOnbEdit()})});
+ $('#oeAdd').onclick=()=>{onbDraft.steps.splice(Math.max(0,onbDraft.steps.length-1),0,{id:'s'+Date.now().toString(36),kind:'guide',title:'New step',body:'',checklist:[]});lastHTML='';renderOnbEdit()};
+ $('#oeReset').onclick=e=>{const b=e.currentTarget;if(!b.dataset.armed){b.dataset.armed=1;b.textContent='Tap again to replace all steps with the starter set';return}onbDraft=JSON.parse(JSON.stringify(ONB_DEFAULT));lastHTML='';renderOnbEdit()};
+ $('#oePrev').onclick=()=>{onbCfg=JSON.parse(JSON.stringify(onbDraft));onbPreview=true;onbState={step:0,types:[]};drawOnb()};
+ $('#oeSave').onclick=async e=>{const b=e.currentTarget;b.disabled=true;b.textContent='Saving…';
+  const {error}=await sb.from('app_config').upsert({key:'onboarding',value:onbDraft,updated_at:new Date().toISOString(),updated_by:me.id});
+  b.disabled=false;b.textContent='Save';if(error)return toast('Couldn’t save: '+error.message);onbCfg=JSON.parse(JSON.stringify(onbDraft));toast('Onboarding saved ✓')};
 }
 
 /* ---------- Viewer + save ---------- */
@@ -870,6 +976,7 @@ async function start(session){
  if(!p){$('#app').innerHTML='<div class="auth"><span class="logo">scripture</span><p class="tag">Your profile is missing. The admin needs to run setup.sql in Supabase.</p><button class="btn" id="so">Sign out</button></div>';$('#so').onclick=()=>sb.auth.signOut();return}
  me=p;shell();route();
  await Promise.all([loadProfiles(),loadScripts(),loadPnl(),loadUses(),loadAccounts(),loadPosts()]);ready=true;render();syncMine();
+ if(needsOnb())setTimeout(()=>openOnb(false),400);
  const t={};const later=(n,f)=>{clearTimeout(t[n]);t[n]=setTimeout(f,250)};
  chan=sb.channel('live').on('postgres_changes',{event:'*',schema:'public',table:'scripts'},()=>later('s',loadScripts)).on('postgres_changes',{event:'*',schema:'public',table:'pnl_entries'},()=>later('p',loadPnl)).on('postgres_changes',{event:'*',schema:'public',table:'profiles'},()=>later('u',loadProfiles)).on('postgres_changes',{event:'*',schema:'public',table:'script_uses'},()=>later('x',loadUses)).on('postgres_changes',{event:'*',schema:'public',table:'posts'},()=>later('o',loadPosts)).on('postgres_changes',{event:'*',schema:'public',table:'social_accounts'},()=>later('a',loadAccounts)).subscribe();
 }

@@ -364,3 +364,15 @@ alter table public.posts add column if not exists suggested_script uuid referenc
 
 -- Every 10 minutes: run the sync endpoint so picture matching keeps moving (accounts themselves still refresh ~hourly)
 select cron.schedule('scripture-match', '*/10 * * * *', $$select net.http_post(url := 'https://djfpfukzxqnpvephoihj.supabase.co/functions/v1/social/sync', headers := '{"Content-Type":"application/json","apikey":"sb_publishable_sDr6r76cxNRETiYbIh1GPw_Lv_kow2h"}'::jsonb, body := '{}'::jsonb)$$);
+
+-- Onboarding: steps editable by admins (app_config), each creator's progress on their profile
+create table if not exists public.app_config (key text primary key, value jsonb not null, updated_at timestamptz not null default now(), updated_by uuid references public.profiles(id) on delete set null);
+alter table public.app_config enable row level security;
+drop policy if exists "config read" on public.app_config;
+create policy "config read" on public.app_config for select to authenticated using (true);
+drop policy if exists "config admin write" on public.app_config;
+create policy "config admin write" on public.app_config for all to authenticated using (public.is_admin()) with check (public.is_admin());
+grant select, insert, update, delete on public.app_config to authenticated;
+grant all on public.app_config to service_role;
+alter table public.profiles add column if not exists onboarding jsonb;
+grant update (display_name, avatar_url, onboarding) on public.profiles to authenticated;
