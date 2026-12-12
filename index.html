@@ -774,11 +774,12 @@ function suggestScript(caption,cat){const docs=scripts.map(s=>{const m=new Map()
 function postSheet(po){
  if(!po)return;
  const cur=po.script_id&&scripts.find(s=>s.id===po.script_id);
- const sug=!cur&&po.link_source!=='manual'&&(po.category||pv.cat)!=='political'?suggestScript(po.caption,po.category||pv.cat):null;
+ const isPol=(po.category||pv.cat)==='political';
+ const sug=cur||po.link_source==='manual'?null:isPol?(scripts.find(x=>x.id===po.suggested_script)||null):suggestScript(po.caption,po.category||pv.cat);
  openSheet(`<h2>${cur?'Linked script':'Which script was this?'}</h2>${cur?`<button class="btn full" id="gos" style="margin-bottom:12px">Open “${esc(cur.title||'Untitled')}” ›</button>`:''}<form id="pf2">
  <div style="display:flex;gap:12px;align-items:center;margin-bottom:6px">${/^https:\/\//.test(po.cover_url||'')?`<img src="${esc(po.cover_url)}" alt="" referrerpolicy="no-referrer" style="width:64px;aspect-ratio:9/16;object-fit:cover;border-radius:10px;flex:none">`:''}<div style="min-width:0"><div style="font-size:14px;color:#d6d6de;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden">${esc(po.caption||'No caption')}</div><div class="hint">${PLAT[po.platform]} · ▶ ${fmtN(vOf(po))} views${/^https:\/\//.test(po.url||'')?` · <a href="${esc(po.url)}" target="_blank" rel="noopener" style="color:#fff">Open ↗</a>`:''}</div></div></div>
  <span class="lab">Category</span>${seg('mc',Object.entries(PCATS),po.category||pv.cat)}
- <label for="ms">Script</label><select class="f" id="ms"></select>${po.link_source==='auto'&&cur?'<p class="hint" style="margin-top:-4px">Linked automatically from the caption. Change it if it’s wrong.</p>':sug?'<p class="hint" style="margin-top:-4px">Suggested from the caption. Tap Save if it’s right.</p>':''}
+ <label for="ms">Script</label><select class="f" id="ms"></select>${po.link_source==='auto'&&cur?`<p class="hint" style="margin-top:-4px">Linked automatically from the ${isPol?'video’s picture':'caption'}. Change it if it’s wrong.</p>`:sug?`<p class="hint" style="margin-top:-4px">Suggested from the ${isPol?'video’s picture':'caption'}. Tap Save if it’s right.</p>`:''}
  <div class="err" id="me2"></div>
  <div class="row"><button class="btn red" type="submit" style="flex:1">Save</button><button class="btn" type="button" id="mx">Cancel</button></div></form>`);
  const fill=()=>{const c=segVal('mc');$('#ms').innerHTML='<option value="">Not sure yet</option>'+scripts.filter(s=>s.cat===c).map(s=>`<option value="${esc(s.id)}" ${(po.script_id||sug?.id)===s.id?'selected':''}>${esc(s.title||'Untitled')}</option>`).join('')};
@@ -828,7 +829,17 @@ $('#vx').onclick=closeViewer;
 
 /* ---------- Data ---------- */
 async function loadProfiles(){const {data}=await sb.from('profiles').select('*').order('created_at');if(data){profiles=data;me=profiles.find(p=>p.id===me?.id)||me}render()}
-async function loadScripts(){const {data}=await sb.from('scripts').select('*').order('created_at',{ascending:false}).limit(1000);if(data)scripts=data;render()}
+// A still frame from each material video (used to match political videos by picture).
+function frameOf(src){return new Promise((res,rej)=>{const v=document.createElement('video');v.muted=true;v.playsInline=true;v.preload='auto';v.crossOrigin='anonymous';
+ const t=setTimeout(()=>{v.src='';rej(new Error('timeout'))},20000);
+ v.onloadeddata=()=>{v.currentTime=Math.min(1,(v.duration||2)/3)};
+ v.onseeked=()=>{try{const w=360,h=Math.round(w*(v.videoHeight||640)/(v.videoWidth||360)),c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').drawImage(v,0,0,w,h);c.toBlob(b=>{clearTimeout(t);v.src='';b?res(b):rej(new Error('blank'))},'image/jpeg',.82)}catch(e){clearTimeout(t);rej(e)}};
+ v.onerror=()=>{clearTimeout(t);rej(new Error('load'))};v.src=typeof src==='string'?src:URL.createObjectURL(src)})}
+async function saveThumb(blob){const path=`thumb-${Date.now()}-${Math.random().toString(36).slice(2,7)}.jpg`;const {error}=await sb.storage.from('media').upload(path,blob,{contentType:'image/jpeg',cacheControl:'31536000'});if(error)throw error;return sb.storage.from('media').getPublicUrl(path).data.publicUrl}
+let thumbsBusy=false;const thumbFail=new Set();
+async function backfillThumbs(){if(thumbsBusy)return;thumbsBusy=true;try{for(const s of scripts){if(s.cat!=='political'||!(canEditScript(s)))continue;const m=Array.isArray(s.media)?s.media:[];if(!m.length||m.some(a=>a.thumb)||thumbFail.has(s.id))continue;const v=m.find(a=>a.kind==='video');if(!v)continue;
+ try{const url=await saveThumb(await frameOf(v.url));const media=m.map(a=>a===v?{...a,thumb:url}:a);await sb.from('scripts').update({media}).eq('id',s.id);s.media=media}catch(e){thumbFail.add(s.id);console.warn('thumb',s.id,e)}}}finally{thumbsBusy=false}}
+async function loadScripts(){const {data}=await sb.from('scripts').select('*').order('created_at',{ascending:false}).limit(1000);if(data)scripts=data;render();setTimeout(backfillThumbs,4000)}
 async function loadAccounts(){const {data}=await sb.from('social_accounts').select('*').order('created_at').limit(2000);if(data)accounts=data;render()}
 async function loadPosts(){const {data}=await sb.from('posts').select('*').order('posted_at',{ascending:false,nullsFirst:false}).limit(10000);if(data)posts=data;if(per!=='all')await loadGains();render()}
 async function loadUses(){const {data}=await sb.from('script_uses').select('*').limit(20000);if(data)uses=data;render()}

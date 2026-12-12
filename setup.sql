@@ -355,3 +355,9 @@ alter table public.scripts drop constraint if exists scripts_cat_check;
 alter table public.scripts add constraint scripts_cat_check check (cat in ('kalshi','fomo','political','lifestyle'));
 alter table public.posts drop constraint if exists posts_category_check;
 alter table public.posts add constraint posts_category_check check (category in ('kalshi','fomo','political','lifestyle'));
+
+-- Political auto-link by picture
+alter table public.scripts add column if not exists ref_desc text;
+alter table public.scripts add column if not exists ref_src text;
+alter table public.posts add column if not exists match_checked_at timestamptz;
+alter table public.posts add column if not exists suggested_script uuid references public.scripts(id) on delete set null;
