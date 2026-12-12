@@ -307,7 +307,7 @@ async function autoLink() {
 // (the cover of a video someone linked by hand, or a frame from the script's material video).
 // Only confident matches are linked (link_source "auto"); unsure ones are saved as a suggestion for the link sheet.
 // Off switch: set the secret POLITICAL_AUTOLINK=off.  Undo: posts where category='political' and link_source='auto'.
-const VISION_MODELS = [Deno.env.get("GROQ_VISION_MODEL"), "qwen/qwen3.8-27b", "qwen/qwen3.6-27b", "meta-llama/llama-4-scout-17b-16e-instruct"].filter(Boolean) as string[];
+const VISION_MODELS = [Deno.env.get("GROQ_VISION_MODEL"), "qwen/qwen3.8-27b", "meta-models/muse-spark-open", "meta-llama/llama-4-scout-17b-16e-instruct"].filter(Boolean) as string[];
 let visionModel: string | null = null;
 const visionLog: string[] = [];
 let visionBudget = 0; // calls left this run (the free tier allows only a few image requests per minute)
@@ -341,7 +341,7 @@ async function vision(imageUrl: string, prompt: string): Promise<string | null> 
     await new Promise((res) => setTimeout(res, 2500)); // pace requests
     if (r.ok) { visionModel = m; return String(j?.choices?.[0]?.message?.content ?? "").replace(/<think>[\s\S]*?<\/think>/g, "").trim(); }
     const msg = String(j?.error?.message ?? "");
-    visionLog.push(`${m}: ${r.status} ${msg.slice(0, 80)}`);
+    visionLog.push(`${m}: ${r.status} ${msg.slice(0, 260)}`);
     if (r.status === 429) { rateLimited.add(m); continue; }            // this model's free limit is used up: try another one
     if (/model|not found|does not exist|decommission|support/i.test(msg)) { rateLimited.add(m); continue; } // model unavailable
     return null;                                                        // e.g. the image URL expired
