@@ -310,6 +310,8 @@ async function autoLink() {
 const VISION_MODELS = [Deno.env.get("GROQ_VISION_MODEL"), "qwen/qwen3.8-27b", "qwen/qwen3.6-27b", "meta-llama/llama-4-scout-17b-16e-instruct"].filter(Boolean) as string[];
 let visionModel: string | null = null;
 const visionLog: string[] = [];
+let visionBudget = 0; // calls left this run (the free tier allows only a few image requests per minute)
+const rateLimited = new Set<string>();
 // Fetch the picture ourselves (CDN links can refuse other servers) and pass it inline.
 async function inlineImage(url: string): Promise<string | null> {
   try {
@@ -325,26 +327,30 @@ async function inlineImage(url: string): Promise<string | null> {
 async function vision(imageUrl: string, prompt: string): Promise<string | null> {
   const key = Deno.env.get("GROQ_API_KEY");
   if (!key) return null;
+  if (visionBudget <= 0) return null;
   const img = await inlineImage(imageUrl);
   if (!img) return null;
-  for (const m of visionModel ? [visionModel] : VISION_MODELS) {
+  for (const m of VISION_MODELS.filter((x) => !rateLimited.has(x))) {
+    if (visionBudget-- <= 0) return null;
     const r = await fetch("https://api.groq.com/openai/v1/chat/completions", {
       method: "POST", headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
       body: JSON.stringify({ model: m, temperature: 0, max_tokens: 400,
         messages: [{ role: "user", content: [{ type: "text", text: prompt }, { type: "image_url", image_url: { url: img } }] }] }),
     });
     const j = await r.json().catch(() => ({}));
+    await new Promise((res) => setTimeout(res, 2500)); // pace requests
     if (r.ok) { visionModel = m; return String(j?.choices?.[0]?.message?.content ?? "").replace(/<think>[\s\S]*?<\/think>/g, "").trim(); }
     const msg = String(j?.error?.message ?? "");
     visionLog.push(`${m}: ${r.status} ${msg.slice(0, 80)}`);
-    if (r.status === 429) return null;                                  // rate limited: try again next hour
-    if (/model|not found|does not exist|decommission|support/i.test(msg) && !visionModel) continue; // try the next model
+    if (r.status === 429) { rateLimited.add(m); continue; }            // this model's free limit is used up: try another one
+    if (/model|not found|does not exist|decommission|support/i.test(msg)) { rateLimited.add(m); continue; } // model unavailable
     return null;                                                        // e.g. the image URL expired
   }
   return null;
 }
 async function autoLinkPolitical() {
   if ((Deno.env.get("POLITICAL_AUTOLINK") ?? "on") === "off" || !Deno.env.get("GROQ_API_KEY")) return 0;
+  visionBudget = 12; rateLimited.clear();
   const { data: scr } = await admin.from("scripts").select("id,title,body,media,ref_desc,ref_src,created_at").eq("cat", "political");
   if (!scr?.length) return 0;
   // 1) a reference picture + short description for each political script (cached on the script)
@@ -358,7 +364,7 @@ async function autoLinkPolitical() {
         desc = await vision(src, "This is a frame from a short political reaction video. In one sentence, describe the news clip shown (usually the top half): who is on screen, what they look like, the setting, and any on-screen headline text. Ignore the person reacting at the bottom.");
         if (desc) { await admin.from("scripts").update({ ref_desc: desc.slice(0, 600), ref_src: String(src).split("?")[0] }).eq("id", s.id); break; }
       }
-      if (!desc) continue;
+      if (!desc) { if (visionBudget <= 0 || rateLimited.size >= VISION_MODELS.length) break; continue; }
     }
     refs.push({ id: s.id, title: s.title ?? "", desc });
   }
@@ -366,12 +372,12 @@ async function autoLinkPolitical() {
   const newest = Math.max(...scr.map((s) => +new Date(s.created_at)));
   // 2) look at up to 15 unlinked political videos per run (re-check when a new political script is added)
   const { data: posts } = await admin.from("posts").select("id,cover_url,caption,match_checked_at").eq("category", "political").is("script_id", null).is("link_source", null).not("cover_url", "is", null).order("posted_at", { ascending: false }).limit(300);
-  const todo = (posts ?? []).filter((p) => !p.match_checked_at || +new Date(p.match_checked_at) < newest).slice(0, 15);
+  const todo = (posts ?? []).filter((p) => !p.match_checked_at || +new Date(p.match_checked_at) < newest).slice(0, 8);
   const list = refs.map((r, i) => `${i + 1}. "${r.title}": ${r.desc}`).join("\n");
   let n = 0;
   for (const p of todo) {
     const out = await vision(p.cover_url, `This is the cover of a short political reaction video. Its caption: "${(p.caption ?? "").slice(0, 200)}".\nHere are our scripts, each with the news clip it reacts to:\n${list}\n\nWhich script's news clip is the one shown in this cover? Match on the actual clip (the person, setting and look), not just the headline, because several scripts share similar headlines. Answer with JSON only: {"pick": <script number, or 0 if none clearly matches>, "confidence": <0 to 1>}`);
-    if (out == null) continue;
+    if (out == null) { if (visionBudget <= 0 || rateLimited.size >= VISION_MODELS.length) break; continue; }
     const m = out.match(/\{[\s\S]*\}/);
     let pick = 0, conf = 0;
     try { const j = JSON.parse(m ? m[0] : "{}"); pick = +j.pick || 0; conf = +j.confidence || 0; } catch { /* unreadable answer: treat as no match */ }
