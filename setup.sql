@@ -361,3 +361,6 @@ alter table public.scripts add column if not exists ref_desc text;
 alter table public.scripts add column if not exists ref_src text;
 alter table public.posts add column if not exists match_checked_at timestamptz;
 alter table public.posts add column if not exists suggested_script uuid references public.scripts(id) on delete set null;
+
+-- Every 10 minutes: run the sync endpoint so picture matching keeps moving (accounts themselves still refresh ~hourly)
+select cron.schedule('scripture-match', '*/10 * * * *', $$select net.http_post(url := 'https://djfpfukzxqnpvephoihj.supabase.co/functions/v1/social/sync', headers := '{"Content-Type":"application/json","apikey":"sb_publishable_sDr6r76cxNRETiYbIh1GPw_Lv_kow2h"}'::jsonb, body := '{}'::jsonb)$$);

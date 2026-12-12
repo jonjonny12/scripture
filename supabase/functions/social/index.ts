@@ -310,6 +310,7 @@ async function autoLink() {
 const VISION_MODELS = [Deno.env.get("GROQ_VISION_MODEL"), "qwen/qwen3.8-27b"].filter(Boolean) as string[];
 let visionModel: string | null = null;
 const visionLog: string[] = [];
+let lastVisionNotes: string[] = [];
 let visionBudget = 0; // calls left this run (the free tier allows only a few image requests per minute)
 const rateLimited = new Set<string>();
 // Fetch the picture ourselves (CDN links can refuse other servers) and pass it inline.
@@ -350,7 +351,7 @@ async function vision(imageUrl: string, prompt: string): Promise<string | null> 
 }
 async function autoLinkPolitical() {
   if ((Deno.env.get("POLITICAL_AUTOLINK") ?? "on") === "off" || !Deno.env.get("GROQ_API_KEY")) return 0;
-  visionBudget = 3; rateLimited.clear(); // a few pictures per run; a 10-minute job keeps it moving
+  visionBudget = 3; rateLimited.clear(); visionLog.length = 0; // a few pictures per run; a 10-minute job keeps it moving
   const { data: scr } = await admin.from("scripts").select("id,title,body,media,ref_desc,ref_src,created_at").eq("cat", "political");
   if (!scr?.length) return 0;
   // 1) a reference picture + short description for each political script (cached on the script)
@@ -587,9 +588,12 @@ Deno.serve(async (req) => {
 
     if (path === "/sync") {
       const result = await syncAccounts({}, 45);
-      const a = await autoLink().catch(() => 0); visionLog.length = 0;
-      const b = await autoLinkPolitical().catch((e) => { visionLog.push(String(e)); return 0; });
-      return json({ result, linked: a + b, political: b, notes: visionLog.slice(0, 20) });
+      const a = await autoLink().catch(() => 0);
+      // Picture matching is slow (paced for the free AI tier), so it keeps running after we reply.
+      const notes = lastVisionNotes.slice();
+      const job = autoLinkPolitical().catch((e) => { visionLog.push(String(e)); return 0; }).then((n) => { lastVisionNotes = [`linked ${n}`, ...visionLog.slice(0, 10)]; });
+      (globalThis as any).EdgeRuntime?.waitUntil?.(job);
+      return json({ result, linked: a, lastPictureRun: notes });
     }
 
     return json({ error: "Not found" }, 404);
