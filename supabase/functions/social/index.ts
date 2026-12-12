@@ -61,12 +61,13 @@ async function userFrom(req: Request) {
   return data.user ?? null;
 }
 
-// Which category a caption belongs to: #kalshi, #fomo, or #ww3 / #war (political)
+// Which category a caption belongs to: #kalshi, #fomo, #ww3 / #war (political), or #lifestyle
 function categoryOf(text: string): string | null {
   const t = (text || "").toLowerCase();
   if (/(^|\s|[^a-z0-9_])#kalshi\b/.test(t)) return "kalshi";
   if (/(^|\s|[^a-z0-9_])#fomo\b/.test(t)) return "fomo";
   if (/(^|\s|[^a-z0-9_])#(ww3|war)\b/.test(t)) return "political";
+  if (/(^|\s|[^a-z0-9_])#lifestyle\b/.test(t)) return "lifestyle";
   return null;
 }
 
@@ -282,7 +283,7 @@ function bestScript(idx: ReturnType<typeof scriptIndex>, caption: string, cat: s
 }
 // Political scripts are reaction templates: the same headline ("Tucker Carlson BROKE The Internet") gets reused
 // with different clips, so a caption can't tell which script was used. Only text-hook categories auto-link.
-const AUTO_CATS = ["kalshi", "fomo"];
+const AUTO_CATS = ["kalshi", "fomo", "lifestyle"];
 // Links only clear matches, and never touches a video someone linked (or unlinked) by hand.
 async function autoLink() {
   const { data: scripts } = await admin.from("scripts").select("id,cat,title,body");

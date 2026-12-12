@@ -349,3 +349,9 @@ select cron.schedule('scripture-prune-snapshots', '17 4 * * *', $job$ delete fro
 
 -- Auto-link: remembers whether a video's script was matched automatically or picked by a person
 alter table public.posts add column if not exists link_source text check (link_source in ('auto','manual'));
+
+-- Lifestyle category (scripts + tracked posts tagged #lifestyle)
+alter table public.scripts drop constraint if exists scripts_cat_check;
+alter table public.scripts add constraint scripts_cat_check check (cat in ('kalshi','fomo','political','lifestyle'));
+alter table public.posts drop constraint if exists posts_category_check;
+alter table public.posts add constraint posts_category_check check (category in ('kalshi','fomo','political','lifestyle'));
