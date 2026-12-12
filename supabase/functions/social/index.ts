@@ -581,7 +581,9 @@ Deno.serve(async (req) => {
 
     if (path === "/sync") {
       const result = await syncAccounts({}, 45);
-      return json({ result, linked: (await autoLink().catch(() => 0)) + (await autoLinkPolitical().catch(() => 0)) });
+      const a = await autoLink().catch(() => 0); visionLog.length = 0;
+      const b = await autoLinkPolitical().catch((e) => { visionLog.push(String(e)); return 0; });
+      return json({ result, linked: a + b, political: b, notes: visionLog.slice(0, 20) });
     }
 
     return json({ error: "Not found" }, 404);
