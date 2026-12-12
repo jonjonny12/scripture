@@ -200,6 +200,7 @@ select.f{appearance:none;background-image:linear-gradient(45deg,transparent 50%,
 .viewer .x{position:absolute;top:calc(14px + var(--st));left:14px;z-index:2;width:44px;height:44px;border-radius:99px;border:0;background:#0009;color:#fff;font-size:20px;cursor:pointer}
 .viewer .vbar{position:absolute;left:14px;right:14px;bottom:calc(20px + var(--sb));display:flex;gap:8px;z-index:2;align-items:center}
 .viewer .med{will-change:transform}
+#vs.ready{animation:pulse 1s ease-in-out infinite}@keyframes pulse{50%{transform:scale(1.06)}}
 .viewer .med.in-l{animation:vinl .22s ease-out}.viewer .med.in-r{animation:vinr .22s ease-out}
 @keyframes vinl{from{transform:translateX(-40%);opacity:0}}@keyframes vinr{from{transform:translateX(40%);opacity:0}}
 .viewer .cnt{color:#fff;font-size:13px;background:#0009;padding:4px 10px;border-radius:99px;margin:0 auto}
@@ -800,16 +801,33 @@ function showV(d){const a=vList[vi];if(!a)return;const cls='med'+(d>0?' in-r':d<
  $('#vbody').innerHTML=(a.kind==='video'?`<video class="${cls}" src="${esc(a.url)}" controls autoplay playsinline loop></video>`:`<img class="${cls}" src="${esc(a.url)}" alt="">`)+`<div class="vbar">${vList.length>1?'<button class="btn" id="vp" aria-label="Previous">‹</button>':''}<span class="cnt">${vList.length>1?(vi+1)+' / '+vList.length:a.kind==='video'?'Video':'Photo'}</span>${vList.length>1?'<button class="btn" id="vn" aria-label="Next">›</button>':''}<button class="btn red" id="vs">Save</button></div>`;
  if($('#vp'))$('#vp').onclick=()=>step(-1);if($('#vn'))$('#vn').onclick=()=>step(1);
  $('#vs').onclick=()=>saveMedia(a,$('#vs'));
+ if(!a.size||a.size<=80*1024*1024)prefetch(a); // big files start downloading on the first tap instead
+ paintSave(a);
 }
-async function saveMedia(a,b){
- b.disabled=true;b.textContent='Preparing…';
- try{const r=await fetch(a.url);if(!r.ok)throw 0;const blob=await r.blob();const name=(a.name||('scripture.'+(a.kind==='video'?'mp4':'jpg'))).replace(/[^\w.\- ]+/g,'');
-  const file=new File([blob],name,{type:blob.type||a.type});
-  if(navigator.canShare&&navigator.canShare({files:[file]})){b.disabled=false;b.textContent='Save';await navigator.share({files:[file]});return}
-  const u=URL.createObjectURL(blob),l=document.createElement('a');l.href=u;l.download=name;document.body.append(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);toast('Saved ✓')}
- catch(err){if(err?.name!=='AbortError')toast('Couldn’t save. Long-press instead.')}
- b.disabled=false;b.textContent='Save';
-}
+// Saving to Photos: iPhone only lets the share sheet open straight from a tap, so the file is downloaded
+// in the background as soon as it's shown, and the Save tap then opens the share sheet instantly.
+const dl=new Map(); // url -> {p:0..1, file?:File, err?, wait:Promise}
+function prefetch(a){if(!a||dl.has(a.url))return dl.get(a.url);
+ for(const k of [...dl.keys()])if(k!==a.url&&!vList.some(x=>x.url===k))dl.delete(k); // keep memory small
+ const st={p:0};st.wait=(async()=>{try{const r=await fetch(a.url);if(!r.ok)throw new Error('HTTP '+r.status);
+  const len=+r.headers.get('content-length')||a.size||0,rd=r.body?.getReader();let parts=[],got=0;
+  if(rd){for(;;){const {done,value}=await rd.read();if(done)break;parts.push(value);got+=value.length;if(len){st.p=got/len;paintSave(a)}}}else parts=[await r.arrayBuffer()];
+  const type=r.headers.get('content-type')||a.type||(a.kind==='video'?'video/mp4':'image/jpeg');
+  const ext=(a.name||'').split('.').pop()||(type.includes('quicktime')?'mov':a.kind==='video'?'mp4':'jpg');
+  st.file=new File(parts,('scripture-'+Date.now()+'.'+ext).replace(/[^\w.\-]+/g,''),{type});st.p=1}catch(e){st.err=e}paintSave(a)})();
+ dl.set(a.url,st);return st}
+function paintSave(a){const b=$('#vs');if(!b||vList[vi]?.url!==a.url)return;const st=dl.get(a.url);if(!st)return;
+ if(st.err){b.textContent='Retry';b.classList.remove('ready');return}
+ if(st.file){b.textContent=st.want?'Tap to save':'Save';b.classList.toggle('ready',!!st.want);return}
+ b.textContent=st.p?`Save · ${Math.round(st.p*100)}%`:'Save'}
+function saveMedia(a,b){let st=dl.get(a.url);
+ if(st?.err){dl.delete(a.url);st=prefetch(a);toast('Trying again…');return}
+ if(!st)st=prefetch(a);
+ if(!st.file){st.want=true;b.textContent=st.p?`Getting it… ${Math.round(st.p*100)}%`:'Getting it…';st.wait.then(()=>{if(st.file)toast('Ready. Tap Save to put it in Photos.')});return}
+ st.want=false;b.classList.remove('ready');
+ if(navigator.canShare&&navigator.canShare({files:[st.file]})){
+  navigator.share({files:[st.file]}).catch(err=>{if(err?.name==='NotAllowedError'){st.want=true;paintSave(a);toast('Tap Save once more.')}else if(err?.name!=='AbortError')toast('Couldn’t open Save. Long-press the video instead.')});return}
+ const u=URL.createObjectURL(st.file),l=document.createElement('a');l.href=u;l.download=st.file.name;document.body.append(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);toast('Saved ✓')}
 // Swipe left/right through the material (arrows still work), swipe down to close.
 // Touches near the bottom are left for the video's own scrub bar.
 (()=>{const vb=$('#vbody'),V=$('#viewer');let x0=null,y0=0,dx=0,dy=0,dir=null,el=null;
@@ -824,7 +842,7 @@ async function saveMedia(a,b){
   if(dir==='x'&&Math.abs(dx)>60)return step(dx<0?1:-1);
   if(dir==='down'&&dy>110){V.style.background='';return closeViewer()}
   reset()});})();
-function closeViewer(){const V=$('#viewer');V.style.background='';V.classList.remove('on');$('#vbody').innerHTML=''}
+function closeViewer(){for(const [k,st] of dl)if(!st.want)dl.delete(k);const V=$('#viewer');V.style.background='';V.classList.remove('on');$('#vbody').innerHTML=''}
 $('#vx').onclick=closeViewer;
 
 /* ---------- Data ---------- */
