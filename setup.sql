@@ -376,3 +376,12 @@ grant select, insert, update, delete on public.app_config to authenticated;
 grant all on public.app_config to service_role;
 alter table public.profiles add column if not exists onboarding jsonb;
 grant update (display_name, avatar_url, onboarding) on public.profiles to authenticated;
+
+-- Pro profile pictures: one row per picture made (daily limit + cost tracking)
+create table if not exists public.avatar_gens (id bigserial primary key, creator_id uuid not null references public.profiles(id) on delete cascade, path text, created_at timestamptz not null default now());
+alter table public.avatar_gens enable row level security;
+drop policy if exists "avatar gens own" on public.avatar_gens;
+create policy "avatar gens own" on public.avatar_gens for select to authenticated using (creator_id = auth.uid() or public.is_admin());
+grant select on public.avatar_gens to authenticated;
+grant all on public.avatar_gens to service_role;
+grant usage, select on sequence public.avatar_gens_id_seq to service_role;

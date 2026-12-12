@@ -148,6 +148,11 @@ h2{font:800 17px Montserrat,sans-serif;margin:20px 0 10px}
 .wk,.src,.lb{display:flex;align-items:center;gap:10px;padding:11px 2px;border-top:1px solid var(--line);font-size:14px}
 .toptabs{margin-bottom:10px}
 #sheetBg{z-index:160}
+.pp-pick{display:flex!important;align-items:center;justify-content:center;min-height:120px;border:1.5px dashed var(--line);border-radius:16px;cursor:pointer;position:relative;overflow:hidden}.pp-pick input{position:absolute;opacity:0;inset:0}
+.pp-pick img{width:96px;height:96px;object-fit:cover;border-radius:50%}.pp-pick em{font-style:normal;color:var(--mute);margin-left:12px;font-size:14px}
+.pp-me{display:flex!important;gap:10px;align-items:center;margin:14px 0 8px;font-size:15px}.pp-me input{width:20px;height:20px;accent-color:var(--red)}
+.pp-wait{margin-top:14px;aspect-ratio:1;border-radius:18px;background:linear-gradient(110deg,#1b1b22 40%,#2a2a34 50%,#1b1b22 60%) 0 0/200% 100%;animation:shim 1.3s linear infinite}
+.pp-res{width:100%;aspect-ratio:1;object-fit:cover;border-radius:18px;margin-top:14px;display:block}.pp-act{display:flex;flex-direction:column;gap:8px;margin-top:10px}.pp-act .btn{width:100%}
 .un-list{display:flex;flex-direction:column;gap:8px;margin-top:14px}.un{display:flex;align-items:center;gap:8px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 10px 10px 14px}
 .un-n{all:unset;flex:1;min-width:0;cursor:pointer;font-weight:700;font-size:15px;overflow:hidden;text-overflow:ellipsis}.un-n small{display:block;font-weight:500;font-size:12px;color:var(--mute);margin-top:2px}
 .un-p{display:flex;gap:5px;flex:none}.up{font:700 11.5px Inter,sans-serif;padding:6px 7px;border-radius:8px;text-decoration:none;color:#fff;background:var(--card2);white-space:nowrap}
@@ -432,6 +437,7 @@ async function onMainClick(e){
  if(a==='role'){const p=prof(b.dataset.id);if(!p)return;const nr=p.role==='admin'?'creator':'admin';if(!b.dataset.armed){b.dataset.armed=1;b.textContent=nr==='admin'?'Confirm admin':'Confirm remove';return}
   const {error}=await sb.rpc('set_role',{target:p.id,new_role:nr});toast(error?'Couldn’t change role':nr==='admin'?'Made admin':'Admin removed');return loadProfiles()}
  if(a==='uname')return unameSheet();
+ if(a==='propic')return proPicSheet();
  if(a==='onbrun'){me.onboarding={...(me.onboarding||{}),step:0,done:false,skipped:false};return openOnb(false)}
  if(a==='onbedit'){onbDraft=null;location.hash='onbedit';return}
  if(a==='toptab'){topTab=b.dataset.v;try{localStorage.setItem('topTab',topTab)}catch{}return render()}
@@ -612,10 +618,11 @@ async function transcribe(file,say){
 function squareJpeg(file,size=480){return new Promise((res,rej)=>{const u=URL.createObjectURL(file),im=new Image();im.onload=()=>{const s=Math.min(im.naturalWidth,im.naturalHeight),c=document.createElement('canvas');c.width=c.height=size;const x=c.getContext('2d');x.drawImage(im,(im.naturalWidth-s)/2,(im.naturalHeight-s)/2,s,s,0,0,size,size);URL.revokeObjectURL(u);c.toBlob(b=>b?res(b):rej(new Error('Couldn’t read that photo')),'image/jpeg',.9)};im.onerror=()=>{URL.revokeObjectURL(u);rej(new Error('Couldn’t read that photo. Try a JPEG or PNG.'))};im.src=u})}
 function nameSheet(){
  let blob=null,clear=false;
- openSheet(`<h2>Your profile</h2><form id="nf"><div class="avpick"><span id="avp">${avatar(me,72)}</span><div style="display:flex;flex-direction:column;gap:8px;flex:1"><label class="pick" style="height:44px"><input type="file" id="avf" accept="image/*"><span>${me.avatar_url?'Change photo':'＋ Add photo'}</span></label>${me.avatar_url?'<button type="button" class="btn ghost" id="avx" style="height:36px">Remove photo</button>':''}</div></div>
+ openSheet(`<h2>Your profile</h2><form id="nf"><div class="avpick"><span id="avp">${avatar(me,72)}</span><div style="display:flex;flex-direction:column;gap:8px;flex:1"><label class="pick" style="height:44px"><input type="file" id="avf" accept="image/*"><span>${me.avatar_url?'Change photo':'＋ Add photo'}</span></label>${me.avatar_url?'<button type="button" class="btn ghost" id="avx" style="height:36px">Remove photo</button>':''}<button type="button" class="btn" id="avai" style="height:40px">✦ Make a pro picture</button></div></div>
  <label for="nn">Display name</label><input class="f" id="nn" maxlength="40" value="${esc(me.display_name||'')}"><p class="hint">Username @${esc(me.username)} can’t be changed.</p><div class="err" id="ne"></div><div class="row"><button class="btn red" type="submit" style="flex:1">Save</button><button class="btn" type="button" id="nc">Cancel</button></div></form>`);
  $('#nc').onclick=closeSheet;
  $('#avf').onchange=async e=>{const f=e.target.files[0];if(!f)return;$('#ne').textContent='';try{blob=await squareJpeg(f);clear=false;const u=URL.createObjectURL(blob);urls.push(u);$('#avp').innerHTML=`<img class="av" src="${u}" alt="" style="width:72px;height:72px">`}catch(err){$('#ne').textContent=err.message}};
+ if($('#avai'))$('#avai').onclick=()=>proPicSheet();
  if($('#avx'))$('#avx').onclick=()=>{clear=true;blob=null;$('#avp').innerHTML=avatar({...me,avatar_url:null},72)};
  $('#nf').onsubmit=async e=>{e.preventDefault();const b=$('#nf button[type=submit]');b.disabled=true;b.textContent='Saving…';
   try{const upd={display_name:$('#nn').value.trim()||me.username};
@@ -743,6 +750,7 @@ function renderSettings(){
   <button class="srow" data-a="openprof" data-u="${esc(me.username)}">${ic('<rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="9" rx="1.5"/><rect x="3" y="15" width="7" height="6" rx="1.5"/><rect x="14" y="15" width="7" height="6" rx="1.5"/>')}<span class="tx">View my page<small>Your posts and views</small></span><span class="chev">›</span></button>
  </div>
  <p class="stitle">Getting started</p><div class="set">
+  <button class="srow" data-a="propic">${ic('<circle cx="12" cy="9" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/><path d="M19 2l.7 1.6L21.3 4l-1.6.7L19 6.3l-.7-1.6L16.7 4l1.6-.4z"/>')}<span class="tx">Pro profile picture<small>Turn a selfie into a podcast-style photo</small></span><span class="chev">›</span></button>
   <button class="srow" data-a="uname">${ic('<circle cx="12" cy="12" r="4"/><path d="M16 12v1.5a2.5 2.5 0 0 0 5 0V12a9 9 0 1 0-3.5 7.1"/>')}<span class="tx">Username ideas<small>Names that are free on TikTok, Instagram and Facebook</small></span><span class="chev">›</span></button>
   <button class="srow" data-a="onbrun">${ic('<path d="M5 3v18M5 4h11l-2 4 2 4H5"/>')}<span class="tx">Run the setup guide<small>Account setup steps for new creators</small></span><span class="chev">›</span></button>
   ${isAdmin()?`<button class="srow" data-a="onbedit">${ic('<path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13 7l4 4"/>')}<span class="tx">Edit onboarding<small>Admin · change the steps new creators see</small></span><span class="chev">›</span></button>`:''}
@@ -821,6 +829,33 @@ function postSheet(po){
   const {error}=await sb.from('posts').update(row).eq('id',po.id);
   if(error){$('#me2').textContent='Couldn’t save. '+error.message;return}
   closeSheet();toast(row.script_id?'Linked to script ✓':'Saved');pv.cat=row.category;loadPosts()};
+}
+
+/* ---------- Pro profile picture (AI) ---------- */
+const PSTY={podcast_suit:'Podcast · suit',podcast_dress:'Podcast · dress',podcast_casual:'Podcast · casual',headshot:'Studio headshot'};
+let ppStyle='podcast_suit';
+function shrinkToDataURL(file,max=1024){return new Promise((res,rej)=>{const img=new Image(),u=URL.createObjectURL(file);img.onload=()=>{const k=Math.min(1,max/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);c.getContext('2d').drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(u);res(c.toDataURL('image/jpeg',.9))};img.onerror=()=>{URL.revokeObjectURL(u);rej(new Error('Couldn’t read that photo'))};img.src=u})}
+function proPicSheet(){let sel=null;
+ openSheet(`<h2 style="margin:0 0 4px">Pro profile picture</h2><p class="sub" style="margin:0 0 14px">Upload a clear selfie and get a realistic, professional photo of you for your accounts.</p>
+ <label class="pick pp-pick"><input type="file" id="ppf" accept="image/*"><span id="ppPrev">＋ Choose a selfie</span></label>
+ <p class="hint">Face the camera, good light, nothing covering your face.</p>
+ <label style="margin-top:12px;display:block">Style</label><div class="pseg pp-sty">${Object.entries(PSTY).map(([k,l])=>`<button type="button" data-s="${k}" aria-pressed="${ppStyle===k}">${l}</button>`).join('')}</div>
+ <label class="pp-me"><input type="checkbox" id="ppMe"> This is a photo of me</label>
+ <button class="btn red" id="ppGo" style="width:100%;margin-top:6px" disabled>Make my picture</button>
+ <div id="ppOut"></div><p class="hint" style="margin-top:12px">Your selfie is only used to make the picture and isn’t saved. Up to 5 pictures a day.</p>`);
+ const ready=()=>{$('#ppGo').disabled=!(sel&&$('#ppMe').checked)};
+ $('#ppf').onchange=e=>{const f=e.target.files[0];if(!f)return;sel=f;const u=URL.createObjectURL(f);urls.push(u);$('#ppPrev').innerHTML=`<img src="${u}" alt=""><em>Change</em>`;ready()};
+ $('#ppMe').onchange=ready;
+ sh.querySelectorAll('.pp-sty button').forEach(b=>b.onclick=()=>{ppStyle=b.dataset.s;sh.querySelectorAll('.pp-sty button').forEach(x=>x.setAttribute('aria-pressed',x===b))});
+ $('#ppGo').onclick=async()=>{const b=$('#ppGo'),o=$('#ppOut');b.disabled=true;sheetBusy=true;
+  const msgs=['Setting up the studio…','Getting the lighting right…','Picking out the outfit…','Almost there…'];let k=0;b.textContent=msgs[0];const tick=setInterval(()=>{k=Math.min(k+1,msgs.length-1);b.textContent=msgs[k]},9000);
+  o.innerHTML='<div class="pp-wait"></div>';
+  try{const image=await shrinkToDataURL(sel);const r=await callFn('/avatar-gen',{image,style:ppStyle,me:true});if(!r?.url)throw new Error(r?.error||'Couldn’t make the picture');
+   o.innerHTML=`<img class="pp-res" src="${esc(r.url)}" alt="Your new profile picture"><div class="pp-act"><button class="btn red" id="ppUse">Use as my profile picture</button><button class="btn" id="ppSave">Save to Photos</button></div><p class="hint">${r.left>0?`${r.left} more today. Tap “Make my picture” to try another.`:'That’s all for today.'}</p>`;
+   $('#ppUse').onclick=async()=>{const {error}=await sb.from('profiles').update({avatar_url:r.url}).eq('id',me.id);if(error)return toast('Couldn’t set it');me.avatar_url=r.url;toast('Profile picture updated');loadProfiles();sheetBusy=false;closeSheet(true)};
+   $('#ppSave').onclick=e=>{const a={url:r.url,kind:'image',name:'profile.png'};const st=prefetch(a);if(st.file)return saveMedia(a,e.currentTarget);e.currentTarget.textContent='Getting it…';st.wait.then(()=>{const x=$('#ppSave');if(x){x.textContent='Tap to save';x.onclick=ev=>saveMedia(a,ev.currentTarget)}})};
+  }catch(err){o.innerHTML=`<p class="err" style="margin-top:12px">${esc(err.message||'Something went wrong')}</p>`}
+  finally{clearInterval(tick);sheetBusy=false;b.disabled=false;b.textContent='Make another'}};
 }
 
 /* ---------- Username ideas + availability ---------- */

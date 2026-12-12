@@ -301,6 +301,18 @@ async function autoLink() {
   return n;
 }
 
+/* ---------------- Pro profile pictures (OpenAI image edit) ---------------- */
+// The selfie is sent to OpenAI only to make the picture; it isn't stored. The result goes in the avatars bucket.
+const AVATAR_DAILY = 5;
+const AVATAR_MODELS = [Deno.env.get("OPENAI_IMAGE_MODEL"), "gpt-image-2.5-sunburst", "gpt-image-2", "gpt-image-1.5"].filter(Boolean) as string[];
+const KEEP = " It must clearly be the same person: keep their face, facial features, skin tone, hair, eye colour and age exactly as in the photo. Head-and-shoulders framing, looking toward the camera with a natural, confident expression. Photorealistic, like a real photo taken on a full-frame camera with shallow depth of field. No text, no logos, no watermarks.";
+const AVATAR_STYLES: Record<string, string> = {
+  podcast_suit: "Turn this photo into a professional podcast portrait: the person is seated in a modern podcast studio, wearing a well-fitted dark suit with a crisp shirt, a professional podcast microphone on a boom arm in front of them, warm moody studio lighting with soft background lights." + KEEP,
+  podcast_dress: "Turn this photo into a professional podcast portrait: the person is seated in a modern podcast studio, wearing an elegant, tasteful dress, a professional podcast microphone on a boom arm in front of them, warm moody studio lighting with soft background lights." + KEEP,
+  podcast_casual: "Turn this photo into a professional podcast portrait: the person is seated in a modern podcast studio, wearing smart-casual clothes (a plain premium sweater or shirt), a professional podcast microphone on a boom arm in front of them, warm studio lighting." + KEEP,
+  headshot: "Turn this photo into a clean professional studio headshot: plain soft grey backdrop, business attire, even flattering studio lighting." + KEEP,
+};
+
 /* ---------------- Username availability (best effort) ---------------- */
 // No platform has an official "is this name free?" API, so these look at the public profile page.
 // Each returns "free", "taken" or "unknown" (blocked / couldn't tell). The app always offers a link to double-check.
@@ -627,6 +639,49 @@ Deno.serve(async (req) => {
         out[n] = { tiktok, instagram, facebook };
       }));
       return json({ results: out });
+    }
+
+    if (path === "/avatar-gen" && req.method === "POST") {
+      const user = await userFrom(req);
+      if (!user) return json({ error: "Sign in again" }, 401);
+      const key = Deno.env.get("OPENAI_API_KEY");
+      if (!key) return json({ error: "Profile pictures aren't set up yet" }, 500);
+      const { image = "", style = "podcast_suit", me: isMe = false } = await req.json().catch(() => ({}));
+      if (!isMe) return json({ error: "Only use a photo of yourself" }, 400);
+      const m = String(image).match(/^data:(image\/(?:jpeg|png|webp));base64,(.+)$/);
+      if (!m || m[2].length > 8_000_000) return json({ error: "Pick a photo of your face" }, 400);
+      const since = new Date(Date.now() - 864e5).toISOString();
+      const { count } = await admin.from("avatar_gens").select("id", { count: "exact", head: true }).eq("creator_id", user.id).gte("created_at", since);
+      if ((count ?? 0) >= AVATAR_DAILY) return json({ error: `You can make ${AVATAR_DAILY} pictures a day. Try again tomorrow.` }, 429);
+      const prompt = AVATAR_STYLES[style] ?? AVATAR_STYLES.podcast_suit;
+      const bytes = Uint8Array.from(atob(m[2]), (c) => c.charCodeAt(0));
+      let out: string | null = null, lastErr = "";
+      for (const model of AVATAR_MODELS) {
+        for (const fidelity of [true, false]) {
+          const fd = new FormData();
+          fd.append("model", model);
+          fd.append("image", new Blob([bytes], { type: m[1] }), "me." + m[1].split("/")[1]);
+          fd.append("prompt", prompt);
+          fd.append("size", "1024x1024");
+          fd.append("quality", "medium");
+          if (fidelity) fd.append("input_fidelity", "high");
+          const r = await fetch("https://api.openai.com/v1/images/edits", { method: "POST", headers: { Authorization: `Bearer ${key}` }, body: fd });
+          const j = await r.json().catch(() => ({}));
+          if (r.ok && j?.data?.[0]?.b64_json) { out = j.data[0].b64_json; break; }
+          lastErr = String(j?.error?.message ?? r.status);
+          if (/input_fidelity/i.test(lastErr) && fidelity) continue;       // this model doesn't take that option: retry without it
+          break;
+        }
+        if (out) break;
+        if (!/model|not found|does not exist|access/i.test(lastErr)) break; // a real error (safety, billing): don't try other models
+      }
+      if (!out) return json({ error: /safety|policy|moderation/i.test(lastErr) ? "That photo couldn't be used. Try a clear, normal selfie." : /billing|quota|credit/i.test(lastErr) ? "The picture service is out of credit. Tell the admin." : "Couldn't make the picture. Try again." , detail: lastErr.slice(0, 200) }, 502);
+      const path = `${user.id}/pro-${Date.now()}.png`;
+      const png = Uint8Array.from(atob(out), (c) => c.charCodeAt(0));
+      const up = await admin.storage.from("avatars").upload(path, png, { contentType: "image/png", upsert: false });
+      if (up.error) return json({ error: "Couldn't save the picture" }, 500);
+      await admin.from("avatar_gens").insert({ creator_id: user.id, path });
+      return json({ url: admin.storage.from("avatars").getPublicUrl(path).data.publicUrl, left: AVATAR_DAILY - (count ?? 0) - 1 });
     }
 
     if (path === "/autolink" && req.method === "POST") {
