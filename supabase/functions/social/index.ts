@@ -307,7 +307,7 @@ async function autoLink() {
 // (the cover of a video someone linked by hand, or a frame from the script's material video).
 // Only confident matches are linked (link_source "auto"); unsure ones are saved as a suggestion for the link sheet.
 // Off switch: set the secret POLITICAL_AUTOLINK=off.  Undo: posts where category='political' and link_source='auto'.
-const VISION_MODELS = [Deno.env.get("GROQ_VISION_MODEL"), "qwen/qwen3.8-27b", "meta-models/muse-spark-open", "meta-llama/llama-4-scout-17b-16e-instruct"].filter(Boolean) as string[];
+const VISION_MODELS = [Deno.env.get("GROQ_VISION_MODEL"), "qwen/qwen3.8-27b"].filter(Boolean) as string[];
 let visionModel: string | null = null;
 const visionLog: string[] = [];
 let visionBudget = 0; // calls left this run (the free tier allows only a few image requests per minute)
@@ -338,7 +338,7 @@ async function vision(imageUrl: string, prompt: string): Promise<string | null> 
         messages: [{ role: "user", content: [{ type: "text", text: prompt }, { type: "image_url", image_url: { url: img } }] }] }),
     });
     const j = await r.json().catch(() => ({}));
-    await new Promise((res) => setTimeout(res, 2500)); // pace requests
+    await new Promise((res) => setTimeout(res, 30000)); // free tier: ~7k image tokens a minute, so about 2 pictures a minute
     if (r.ok) { visionModel = m; return String(j?.choices?.[0]?.message?.content ?? "").replace(/<think>[\s\S]*?<\/think>/g, "").trim(); }
     const msg = String(j?.error?.message ?? "");
     visionLog.push(`${m}: ${r.status} ${msg.slice(0, 260)}`);
@@ -350,7 +350,7 @@ async function vision(imageUrl: string, prompt: string): Promise<string | null> 
 }
 async function autoLinkPolitical() {
   if ((Deno.env.get("POLITICAL_AUTOLINK") ?? "on") === "off" || !Deno.env.get("GROQ_API_KEY")) return 0;
-  visionBudget = 12; rateLimited.clear();
+  visionBudget = 3; rateLimited.clear(); // a few pictures per run; a 10-minute job keeps it moving
   const { data: scr } = await admin.from("scripts").select("id,title,body,media,ref_desc,ref_src,created_at").eq("cat", "political");
   if (!scr?.length) return 0;
   // 1) a reference picture + short description for each political script (cached on the script)
