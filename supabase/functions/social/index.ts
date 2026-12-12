@@ -309,18 +309,34 @@ async function autoLink() {
 // Off switch: set the secret POLITICAL_AUTOLINK=off.  Undo: posts where category='political' and link_source='auto'.
 const VISION_MODELS = [Deno.env.get("GROQ_VISION_MODEL"), "qwen/qwen3.8-27b", "qwen/qwen3.6-27b", "meta-llama/llama-4-scout-17b-16e-instruct"].filter(Boolean) as string[];
 let visionModel: string | null = null;
+const visionLog: string[] = [];
+// Fetch the picture ourselves (CDN links can refuse other servers) and pass it inline.
+async function inlineImage(url: string): Promise<string | null> {
+  try {
+    const r = await fetch(url, { headers: { "User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X)", Accept: "image/*" } });
+    if (!r.ok) { visionLog.push(`img ${r.status}`); return null; }
+    const type = (r.headers.get("content-type") ?? "image/jpeg").split(";")[0];
+    const buf = new Uint8Array(await r.arrayBuffer());
+    if (buf.length < 500 || buf.length > 4_000_000) { visionLog.push(`img size ${buf.length}`); return null; }
+    let bin = ""; for (let i = 0; i < buf.length; i += 0x8000) bin += String.fromCharCode(...buf.subarray(i, i + 0x8000));
+    return `data:${/^image\//.test(type) ? type : "image/jpeg"};base64,${btoa(bin)}`;
+  } catch (e) { visionLog.push("img " + String(e).slice(0, 60)); return null; }
+}
 async function vision(imageUrl: string, prompt: string): Promise<string | null> {
   const key = Deno.env.get("GROQ_API_KEY");
   if (!key) return null;
+  const img = await inlineImage(imageUrl);
+  if (!img) return null;
   for (const m of visionModel ? [visionModel] : VISION_MODELS) {
     const r = await fetch("https://api.groq.com/openai/v1/chat/completions", {
       method: "POST", headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
       body: JSON.stringify({ model: m, temperature: 0, max_tokens: 400,
-        messages: [{ role: "user", content: [{ type: "text", text: prompt }, { type: "image_url", image_url: { url: imageUrl } }] }] }),
+        messages: [{ role: "user", content: [{ type: "text", text: prompt }, { type: "image_url", image_url: { url: img } }] }] }),
     });
     const j = await r.json().catch(() => ({}));
     if (r.ok) { visionModel = m; return String(j?.choices?.[0]?.message?.content ?? "").replace(/<think>[\s\S]*?<\/think>/g, "").trim(); }
     const msg = String(j?.error?.message ?? "");
+    visionLog.push(`${m}: ${r.status} ${msg.slice(0, 80)}`);
     if (r.status === 429) return null;                                  // rate limited: try again next hour
     if (/model|not found|does not exist|decommission|support/i.test(msg) && !visionModel) continue; // try the next model
     return null;                                                        // e.g. the image URL expired
@@ -334,16 +350,15 @@ async function autoLinkPolitical() {
   // 1) a reference picture + short description for each political script (cached on the script)
   const refs: { id: string; title: string; desc: string }[] = [];
   for (const s of scr) {
-    const { data: lp } = await admin.from("posts").select("cover_url,views").eq("script_id", s.id).eq("link_source", "manual").not("cover_url", "is", null).order("views", { ascending: false, nullsFirst: false }).limit(1);
-    const thumb = (Array.isArray(s.media) ? s.media : []).find((m: any) => m?.thumb)?.thumb;
-    const src = lp?.[0]?.cover_url || thumb || null;
-    if (!src) continue;
     let desc = s.ref_desc as string | null;
-    const srcKey = String(src).split("?")[0];
-    if (!desc || s.ref_src !== srcKey) {
-      desc = await vision(src, "This is a frame from a short political reaction video. In one sentence, describe the news clip shown (usually the top half): who is on screen, what they look like, the setting, and any on-screen headline text. Ignore the person reacting at the bottom.");
+    if (!desc) {
+      const { data: lp } = await admin.from("posts").select("cover_url").eq("script_id", s.id).eq("link_source", "manual").not("cover_url", "is", null).order("posted_at", { ascending: false }).limit(3);
+      const thumb = (Array.isArray(s.media) ? s.media : []).find((m: any) => m?.thumb)?.thumb;
+      for (const src of [...(lp ?? []).map((x) => x.cover_url), thumb].filter(Boolean)) {
+        desc = await vision(src, "This is a frame from a short political reaction video. In one sentence, describe the news clip shown (usually the top half): who is on screen, what they look like, the setting, and any on-screen headline text. Ignore the person reacting at the bottom.");
+        if (desc) { await admin.from("scripts").update({ ref_desc: desc.slice(0, 600), ref_src: String(src).split("?")[0] }).eq("id", s.id); break; }
+      }
       if (!desc) continue;
-      await admin.from("scripts").update({ ref_desc: desc.slice(0, 600), ref_src: srcKey }).eq("id", s.id);
     }
     refs.push({ id: s.id, title: s.title ?? "", desc });
   }
@@ -560,7 +575,8 @@ Deno.serve(async (req) => {
     if (path === "/autolink" && req.method === "POST") {
       const user = await userFrom(req);
       if (!user) return json({ error: "Sign in again" }, 401);
-      return json({ linked: (await autoLink()) + (await autoLinkPolitical().catch(() => 0)) });
+      const a = await autoLink(); visionLog.length = 0; const b = await autoLinkPolitical().catch((e) => { visionLog.push(String(e)); return 0; });
+      return json({ linked: a + b, political: b, notes: visionLog.slice(0, 20) });
     }
 
     if (path === "/sync") {
