@@ -385,3 +385,12 @@ create policy "avatar gens own" on public.avatar_gens for select to authenticate
 grant select on public.avatar_gens to authenticated;
 grant all on public.avatar_gens to service_role;
 grant usage, select on sequence public.avatar_gens_id_seq to service_role;
+
+-- Videos added by link when the creator forgot the hashtag
+create table if not exists public.post_overrides (id bigserial primary key, creator_id uuid not null references public.profiles(id) on delete cascade, platform text not null, ref text not null, category text not null check (category in ('kalshi','fomo','political','lifestyle')), created_at timestamptz not null default now(), unique (creator_id, platform, ref));
+alter table public.post_overrides enable row level security;
+drop policy if exists "overrides own" on public.post_overrides;
+create policy "overrides own" on public.post_overrides for select to authenticated using (creator_id = auth.uid() or public.is_admin());
+grant select on public.post_overrides to authenticated;
+grant all on public.post_overrides to service_role;
+grant usage, select on sequence public.post_overrides_id_seq to service_role;

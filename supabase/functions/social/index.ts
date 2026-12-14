@@ -71,6 +71,15 @@ function categoryOf(text: string): string | null {
   return null;
 }
 
+// Videos a creator added by link because they forgot the hashtag (post_overrides): ref = video id or Instagram shortcode.
+async function overridesFor(creatorId: string) {
+  const { data } = await admin.from("post_overrides").select("platform,ref,category").eq("creator_id", creatorId);
+  const m = new Map<string, string>();
+  for (const o of data ?? []) m.set(o.platform + ":" + o.ref, o.category);
+  return m;
+}
+const igCode = (permalink: string) => (permalink || "").match(/instagram\.com\/(?:[^/]+\/)?(?:reel|reels|p|tv)\/([A-Za-z0-9_-]+)/)?.[1] ?? "";
+
 /* ---------------- TikTok ---------------- */
 async function ttToken(params: Record<string, string>) {
   const r = await fetch("https://open.tiktokapis.com/v2/oauth/token/", {
@@ -100,6 +109,7 @@ async function ttAccessToken(accountId: string): Promise<string> {
 
 async function syncTikTok(acct: { id: string; creator_id: string }, pages = 3) {
   const token = await ttAccessToken(acct.id);
+  const ov = await overridesFor(acct.creator_id);
   const fields = "id,title,video_description,cover_image_url,share_url,view_count,like_count,comment_count,share_count,create_time";
   let cursor: number | undefined, more = true, n = 0, saved = 0;
   while (more && n < pages) {
@@ -118,11 +128,11 @@ async function syncTikTok(acct: { id: string; creator_id: string }, pages = 3) {
       return {
         creator_id: acct.creator_id, account_id: acct.id, platform: "tiktok", external_id: String(v.id),
         url: v.share_url || `https://www.tiktok.com/video/${v.id}`, caption: caption || null,
-        cover_url: v.cover_image_url || null, category: categoryOf(caption),
+        cover_url: v.cover_image_url || null, category: categoryOf(caption) ?? ov.get("tiktok:" + v.id) ?? null,
         views: v.view_count ?? null, likes: v.like_count ?? null, comments: v.comment_count ?? null, shares: v.share_count ?? null,
         posted_at: v.create_time ? new Date(v.create_time * 1000).toISOString() : null, synced_at: new Date().toISOString(),
       };
-    }).filter((x: any) => x.category); // only #kalshi / #fomo / #ww3 / #war posts
+    }).filter((x: any) => x.category); // only tagged posts (or ones added by link)
     if (rows.length) {
       const { error } = await admin.from("posts").upsert(rows, { onConflict: "platform,external_id" });
       if (error) throw new Error("Saving posts: " + error.message);
@@ -163,6 +173,7 @@ async function syncInstagram(acct: { id: string; creator_id: string; external_id
   const token = await metaToken(acct.id);
   const { data: a } = await admin.from("social_accounts").select("external_id").eq("id", acct.id).single();
   let next: string | null = `${a!.external_id}/media`, n = 0, saved = 0;
+  const ov = await overridesFor(acct.creator_id);
   let params: Record<string, string> = { fields: "id,caption,media_type,media_product_type,thumbnail_url,media_url,permalink,timestamp,like_count,comments_count", limit: "50" };
   while (next && n < pages) {
     n++;
@@ -170,7 +181,7 @@ async function syncInstagram(acct: { id: string; creator_id: string; external_id
     const rows: any[] = [];
     for (const m of j.data ?? []) {
       const caption = (m.caption || "").trim();
-      const category = categoryOf(caption);
+      const category = categoryOf(caption) ?? ov.get("instagram:" + igCode(m.permalink)) ?? ov.get("instagram:" + m.id) ?? null;
       if (!category) continue;
       rows.push({
         creator_id: acct.creator_id, account_id: acct.id, platform: "instagram", external_id: String(m.id),
@@ -205,13 +216,14 @@ async function syncFacebook(acct: { id: string; creator_id: string }) {
   const token = await metaToken(acct.id);
   const { data: a } = await admin.from("social_accounts").select("external_id").eq("id", acct.id).single();
   const seen = new Set<string>(); const rows: any[] = [];
+  const ov = await overridesFor(acct.creator_id);
   for (const edge of ["video_reels", "videos"]) {
     let j: any;
     try { j = await graph(`${a!.external_id}/${edge}`, token, { fields: "id,description,permalink_url,picture,created_time", limit: "50" }); } catch (_) { continue; }
     for (const v of j.data ?? []) {
       if (seen.has(v.id)) continue; seen.add(v.id);
       const caption = (v.description || "").trim();
-      const category = categoryOf(caption);
+      const category = categoryOf(caption) ?? ov.get("facebook:" + v.id) ?? null;
       if (!category) continue;
       rows.push({
         creator_id: acct.creator_id, account_id: acct.id, platform: "facebook", external_id: String(v.id),
@@ -682,6 +694,33 @@ Deno.serve(async (req) => {
       if (up.error) return json({ error: "Couldn't save the picture" }, 500);
       await admin.from("avatar_gens").insert({ creator_id: user.id, path });
       return json({ url: admin.storage.from("avatars").getPublicUrl(path).data.publicUrl, left: AVATAR_DAILY - (count ?? 0) - 1 });
+    }
+
+    if (path === "/add-videos" && req.method === "POST") {
+      const user = await userFrom(req);
+      if (!user) return json({ error: "Sign in again" }, 401);
+      const { links = [], category = "" } = await req.json().catch(() => ({}));
+      if (!["kalshi", "fomo", "political", "lifestyle"].includes(category)) return json({ error: "Pick a category" }, 400);
+      const added: string[] = [], bad: string[] = [];
+      for (let raw of (Array.isArray(links) ? links : []).slice(0, 20)) {
+        raw = String(raw).trim(); if (!raw) continue;
+        let u = raw.startsWith("http") ? raw : "https://" + raw;
+        // short TikTok links (vm.tiktok.com / tiktok.com/t/...) redirect to the full one
+        if (/vm\.tiktok\.com|vt\.tiktok\.com|tiktok\.com\/t\//.test(u)) {
+          try { const r = await fetch(u, { redirect: "manual", headers: { "User-Agent": UA } }); u = r.headers.get("location") || u; } catch { /* keep as is */ }
+        }
+        let platform = "", ref = "";
+        let m;
+        if ((m = u.match(/tiktok\.com\/.*?\/(?:video|photo)\/(\d+)/))) { platform = "tiktok"; ref = m[1]; }
+        else if ((m = u.match(/instagram\.com\/(?:[^/]+\/)?(?:reel|reels|p|tv)\/([A-Za-z0-9_-]+)/))) { platform = "instagram"; ref = m[1]; }
+        else if ((m = u.match(/facebook\.com\/(?:.*\/videos\/|reel\/|watch\/?\?v=)(\d+)/)) || (m = u.match(/fb\.watch\/.*?(\d{6,})/))) { platform = "facebook"; ref = m[1]; }
+        if (!platform) { bad.push(raw); continue; }
+        await admin.from("post_overrides").upsert({ creator_id: user.id, platform, ref, category }, { onConflict: "creator_id,platform,ref" });
+        added.push(platform);
+      }
+      // pull them in right away
+      if (added.length) await syncAccounts({ creator_id: user.id }, 0).catch(() => null);
+      return json({ added: added.length, bad });
     }
 
     if (path === "/autolink" && req.method === "POST") {

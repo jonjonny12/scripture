@@ -439,6 +439,7 @@ async function onMainClick(e){
   const {error}=await sb.rpc('set_role',{target:p.id,new_role:nr});toast(error?'Couldn’t change role':nr==='admin'?'Made admin':'Admin removed');return loadProfiles()}
  if(a==='uname')return unameSheet();
  if(a==='propic')return proPicSheet();
+ if(a==='addvids')return addVideosSheet();
  if(a==='onbrun'){me.onboarding={...(me.onboarding||{}),step:0,done:false,skipped:false};return openOnb(false)}
  if(a==='onbedit'){onbDraft=null;location.hash='onbedit';return}
  if(a==='toptab'){topTab=b.dataset.v;try{localStorage.setItem('topTab',topTab)}catch{}return render()}
@@ -754,6 +755,7 @@ function renderSettings(){
   <button class="srow" data-a="openprof" data-u="${esc(me.username)}">${ic('<rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="9" rx="1.5"/><rect x="3" y="15" width="7" height="6" rx="1.5"/><rect x="14" y="15" width="7" height="6" rx="1.5"/>')}<span class="tx">View my page<small>Your posts and views</small></span><span class="chev">›</span></button>
  </div>
  <p class="stitle">Getting started</p><div class="set">
+  <button class="srow" data-a="addvids">${ic('<path d="M10 14l11-11M15 3h6v6"/><path d="M21 14v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5"/>')}<span class="tx">Add videos you forgot to tag<small>Paste links to posts missing the hashtag</small></span><span class="chev">›</span></button>
   <button class="srow" data-a="propic">${ic('<circle cx="12" cy="9" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/><path d="M19 2l.7 1.6L21.3 4l-1.6.7L19 6.3l-.7-1.6L16.7 4l1.6-.4z"/>')}<span class="tx">Pro profile picture<small>Turn a selfie into a podcast-style photo</small></span><span class="chev">›</span></button>
   <button class="srow" data-a="uname">${ic('<circle cx="12" cy="12" r="4"/><path d="M16 12v1.5a2.5 2.5 0 0 0 5 0V12a9 9 0 1 0-3.5 7.1"/>')}<span class="tx">Username ideas<small>Names that are free on TikTok, Instagram and Facebook</small></span><span class="chev">›</span></button>
   <button class="srow" data-a="onbrun">${ic('<path d="M5 3v18M5 4h11l-2 4 2 4H5"/>')}<span class="tx">Run the setup guide<small>Account setup steps for new creators</small></span><span class="chev">›</span></button>
@@ -835,6 +837,21 @@ function postSheet(po){
   closeSheet();toast(row.script_id?'Linked to script ✓':'Saved');pv.cat=row.category;loadPosts()};
 }
 
+/* ---------- Add videos that are missing the hashtag ---------- */
+function addVideosSheet(){let cat=view in CATS?view:'lifestyle';
+ openSheet(`<h2 style="margin:0 0 4px">Add videos you forgot to tag</h2><p class="sub" style="margin:0 0 14px">Paste the links to your posts that don’t have the hashtag. Scripture will track them like tagged ones.</p>
+ <label for="avl">Video links (one per line)</label><textarea class="f" id="avl" placeholder="https://www.tiktok.com/@you/video/…" style="min-height:110px"></textarea>
+ <p class="hint">In TikTok or Instagram: Share → Copy link. Works for TikTok, Instagram and Facebook posts on your connected accounts.</p>
+ <label style="display:block;margin-top:12px">Category</label><div class="pseg av-cat">${Object.entries(CATS).map(([k,l])=>`<button type="button" data-c="${k}" aria-pressed="${cat===k}">${l}</button>`).join('')}</div>
+ <button class="btn red" id="avGo" style="width:100%;margin-top:14px">Add videos</button><p class="err" id="avE"></p>`);
+ sh.querySelectorAll('.av-cat button').forEach(b=>b.onclick=()=>{cat=b.dataset.c;sh.querySelectorAll('.av-cat button').forEach(x=>x.setAttribute('aria-pressed',x===b))});
+ $('#avGo').onclick=async()=>{const links=$('#avl').value.split(/[\s,]+/).filter(x=>/tiktok|instagram|facebook|fb\.watch/i.test(x));if(!links.length){$('#avE').textContent='Paste at least one TikTok, Instagram or Facebook link.';return}
+  const b=$('#avGo');b.disabled=true;b.textContent='Adding and refreshing…';sheetBusy=true;
+  try{const r=await callFn('/add-videos',{links,category:cat});await loadPosts();sheetBusy=false;
+   if(r.bad?.length)$('#avE').textContent=`Couldn’t read ${r.bad.length} link${r.bad.length>1?'s':''}: ${r.bad.slice(0,2).join(', ')}`;
+   if(r.added){toast(`Added ${r.added} video${r.added>1?'s':''} to ${CATS[cat]}`);if(!r.bad?.length)closeSheet(true)}}
+  catch(e){$('#avE').textContent=e.message}finally{sheetBusy=false;b.disabled=false;b.textContent='Add videos'}};
+}
 /* ---------- Pro profile picture (AI) ---------- */
 const PSTY={podcast_suit:'Podcast · suit',podcast_dress:'Podcast · dress',podcast_casual:'Podcast · casual',headshot:'Studio headshot'};
 let ppStyle='podcast_suit';
