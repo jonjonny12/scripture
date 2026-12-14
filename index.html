@@ -166,6 +166,7 @@ h2{font:800 17px Montserrat,sans-serif;margin:20px 0 10px}
 .ob-opts,.ob-list{display:flex;flex-direction:column;gap:10px}
 .ob-opt{position:relative;text-align:left;background:var(--card);border:1.5px solid var(--line);border-radius:16px;padding:15px 48px 15px 16px;cursor:pointer;color:inherit;display:flex;flex-direction:column;gap:3px}.ob-opt b{font-size:17px}.ob-opt span{color:var(--mute);font-size:13.5px}
 .ob-opt.lg{flex-direction:row;align-items:center;gap:14px}.ob-ot{display:flex;flex-direction:column;gap:3px;min-width:0}.ob-ot span{color:var(--mute);font-size:13.5px}
+.ob-pp{display:grid;place-items:center;margin:4px 0 16px}.ob-pp img,.ob-pp-empty{width:132px;height:132px;border-radius:50%;object-fit:cover;border:3px solid var(--card2)}.ob-pp-empty{display:grid;place-items:center;background:var(--card);font-size:40px;color:var(--red)}
 .ob-lg{flex:none;width:46px;height:46px;border-radius:12px;object-fit:cover;display:block}.ob-lg.ic{display:grid;place-items:center;background:#ff3b5c1f;color:var(--red)}.ob-lg.ic svg{width:26px;height:26px}
 .ob-opt i{position:absolute;right:16px;top:50%;width:22px;height:22px;margin-top:-11px;border-radius:50%;border:2px solid #555}.ob-opt[aria-pressed=true]{border-color:var(--red);background:#ff3b5c14}.ob-opt[aria-pressed=true] i{border-color:var(--red);background:var(--red);box-shadow:inset 0 0 0 4px var(--card)}
 .ob-chk{display:flex;gap:12px;align-items:flex-start;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:13px 14px;cursor:pointer;color:inherit;font-size:15px;line-height:1.4}
@@ -875,7 +876,7 @@ function proPicSheet(){let sel=null;
   o.innerHTML='<div class="pp-wait"></div>';
   try{const image=await shrinkToDataURL(sel);const r=await callFn('/avatar-gen',{image,style:ppStyle,me:true});if(!r?.url)throw new Error(r?.error||'Couldn’t make the picture');
    o.innerHTML=`<img class="pp-res" src="${esc(r.url)}" alt="Your new profile picture"><div class="pp-act"><button class="btn red" id="ppUse">Use as my profile picture</button><button class="btn" id="ppSave">Save to Photos</button></div><p class="hint">${r.left>0?`${r.left} more today. Tap “Make my picture” to try another.`:'That’s all for today.'}</p>`;
-   $('#ppUse').onclick=async()=>{const {error}=await sb.from('profiles').update({avatar_url:r.url}).eq('id',me.id);if(error)return toast('Couldn’t set it');me.avatar_url=r.url;toast('Profile picture updated');loadProfiles();sheetBusy=false;closeSheet(true)};
+   $('#ppUse').onclick=async()=>{const {error}=await sb.from('profiles').update({avatar_url:r.url}).eq('id',me.id);if(error)return toast('Couldn’t set it');me.avatar_url=r.url;toast('Profile picture updated');loadProfiles();sheetBusy=false;closeSheet(true);if($('#onb'))drawOnb()};
    $('#ppSave').onclick=e=>{const a={url:r.url,kind:'image',name:'profile.png'};const st=prefetch(a);if(st.file)return saveMedia(a,e.currentTarget);e.currentTarget.textContent='Getting it…';st.wait.then(()=>{const x=$('#ppSave');if(x){x.textContent='Tap to save';x.onclick=ev=>saveMedia(a,ev.currentTarget)}})};
   }catch(err){o.innerHTML=`<p class="err" style="margin-top:12px">${esc(err.message||'Something went wrong')}</p>`}
   finally{clearInterval(tick);sheetBusy=false;b.disabled=false;b.textContent='Make another'}};
@@ -917,6 +918,7 @@ const ONB_DEFAULT={steps:[
  {id:'type',kind:'choice',title:'What type of account are you making?',body:'Pick what this account will post. You can pick more than one.',multi:true,
   options:[{value:'kalshi',label:'Kalshi',desc:'Prediction-market and money content'},{value:'fomo',label:'FOMO',desc:'Urgency and hype content'},{value:'political',label:'Political',desc:'News reactions and politics'},{value:'lifestyle',label:'Lifestyle',desc:'Day-in-the-life content'}]},
  {id:'names',kind:'names',title:'Pick your username',body:'Use the same name on every platform so people can find you. Get ideas that are free everywhere:'},
+ {id:'propic',kind:'propic',title:'Make your profile picture',body:'Upload a selfie and get a realistic, professional podcast-style photo of you to use on every account.'},
  {id:'tiktok',kind:'guide',title:'Set up your TikTok',body:'Make a fresh TikTok just for this content.',checklist:['Sign up with a new email (not your personal account)','Pick a username that fits the niche','Add a profile picture and a one-line bio','Settings → Account → switch to a Creator or Business account','Watch and like videos in your niche for a day before posting']},
  {id:'instagram',kind:'guide',title:'Set up your Instagram',body:'Use the same name as your TikTok so people can find you.',checklist:['Create a new Instagram with the same username','Settings → Account type and tools → Switch to professional account → Creator','Add the same picture and bio','Post 2–3 Reels before you start using scripts']},
  {id:'facebook',kind:'guide',title:'Set up your Facebook Page',body:'Optional, but more views for the same video.',checklist:['Create a Facebook Page with the same name','Add the same picture','Turn on Reels for the Page']},
@@ -941,6 +943,7 @@ function drawOnb(){
  if(s.image)body+=`<img class="ob-img" src="${esc(s.image)}" alt="">`;
  if(s.kind==='choice')body+=`<div class="ob-opts">${(s.options||[]).map(o=>`<button class="ob-opt${CAT_LOGO[o.value]?' lg':''}" data-v="${esc(o.value)}" aria-pressed="${sel.has(o.value)}">${CAT_LOGO[o.value]||''}<span class="ob-ot"><b>${esc(o.label)}</b>${o.desc?`<span>${esc(o.desc)}</span>`:''}</span><i></i></button>`).join('')}</div>`;
  if(s.checklist?.length)body+=`<div class="ob-list">${s.checklist.map((c,k)=>`<button class="ob-chk" data-k="${s.id}:${k}" aria-pressed="${!!tick[s.id+':'+k]}"><i></i><span>${esc(c)}</span></button>`).join('')}</div>`;
+ if(s.kind==='propic')body+=`<div class="ob-pp">${/^https:/.test(me?.avatar_url||'')?`<img src="${esc(me.avatar_url)}" alt="">`:'<span class="ob-pp-empty">✦</span>'}</div><button class="btn red" id="obPic" style="width:100%;margin-bottom:12px">${me?.avatar_url?'Make a new one':'Make my pro picture'}</button><p class="hint" style="text-align:center">Optional. You can skip this and do it later in Settings.</p>`;
  if(s.kind==='names')body+=`<button class="btn red" id="obNames" style="width:100%;margin-bottom:12px">Get username ideas</button>`;
  if(s.kind==='connect')body+=`<div class="ob-list">${Object.keys(PLAT).filter(k=>LIVE_PLAT[k]).map(k=>{const n=accounts.filter(a=>a.creator_id===me.id&&a.platform===k).length;return `<button class="ob-con" data-p="${k}"><span class="ic" style="color:${PCOL[k]}">${PLAT[k].slice(0,2).toUpperCase()}</span><span>${n?`${PLAT[k]} connected (${n})`:'Connect '+PLAT[k]}</span><em>${n?'＋ another':'›'}</em></button>`}).join('')}</div>`;
  const canNext=s.kind!=='choice'||sel.size>0;
@@ -949,6 +952,7 @@ function drawOnb(){
  <div class="ob-f">${i>0?'<button class="btn ob-back">Back</button>':''}<button class="btn red ob-next" ${canNext?'':'disabled'}>${s.kind==='done'?'Start using Scripture':s.kind==='connect'?'Next':'Continue'}</button></div>`;
  el.querySelectorAll('.ob-opt').forEach(b=>b.onclick=()=>{const v=b.dataset.v;if(s.multi){sel.has(v)?sel.delete(v):sel.add(v)}else{sel.clear();sel.add(v)}saveOnb({types:[...sel]});drawOnb()});
  el.querySelectorAll('.ob-chk').forEach(b=>b.onclick=()=>{const t={...(onbState.ticks||{})};t[b.dataset.k]=!t[b.dataset.k];saveOnb({ticks:t});drawOnb()});
+ const pb=el.querySelector('#obPic');if(pb)pb.onclick=()=>proPicSheet();
  const nb=el.querySelector('#obNames');if(nb)nb.onclick=()=>unameSheet();
  el.querySelectorAll('.ob-con').forEach(b=>b.onclick=async()=>{if(onbPreview)return toast('Connect is off in preview');await saveOnb({step:i});connectPlatform(b.dataset.p,b)});
  el.querySelector('.ob-next').onclick=()=>{if(s.kind==='done')return finishOnb();saveOnb({step:i+1});drawOnb();el.querySelector('.ob-c').scrollTop=0};
@@ -962,7 +966,7 @@ let onbDraft=null;
 async function renderOnbEdit(){
  if(!isAdmin()){location.hash='settings';return}
  if(!onbDraft){await loadOnbCfg();onbDraft=JSON.parse(JSON.stringify(onbCfg))}
- const K={choice:'Question (pick options)',guide:'Guide (text + checklist)',names:'Username ideas',connect:'Connect accounts',done:'Finish screen'};
+ const K={choice:'Question (pick options)',guide:'Guide (text + checklist)',names:'Username ideas',propic:'Profile picture maker',connect:'Connect accounts',done:'Finish screen'};
  let h=`<button class="btn ghost" data-a="back" style="margin-left:-10px">‹ Settings</button><h1>Edit onboarding</h1><p class="sub">What new creators see after they sign up. Changes go live for everyone when you tap Save.</p>
  <div class="oe-bar"><button class="btn" id="oePrev">Preview</button><button class="btn red" id="oeSave">Save</button></div>`;
  h+=onbDraft.steps.map((s,i)=>`<div class="hero oe" data-i="${i}">
