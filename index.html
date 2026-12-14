@@ -887,8 +887,8 @@ const UPROF={tiktok:n=>`https://www.tiktok.com/@${n}`,instagram:n=>`https://www.
 // Names that work on all three: lowercase letters, numbers and single dots, 5–24 long, no dot at the start or end.
 const okName=n=>/^[a-z0-9](?:[a-z0-9]|\.(?!\.)){3,22}[a-z0-9]$/.test(n);
 function genNames(raw,cat){const n=(raw||'').toLowerCase().normalize('NFKD').replace(/[^a-z0-9]/g,'').slice(0,14);if(n.length<2)return[];
- const W=UWORDS[cat]||UWORDS.kalshi,T=[(a,w)=>`${a}.${w}`,(a,w)=>`${w}.${a}`,(a,w)=>`${a}${w}`,(a,w)=>`${a}on${w}`,(a,w)=>`the${a}${w}`,(a,w)=>`${a}.${w.endsWith('s')?w:w+'s'}`,(a,w)=>`${w}with${a}`,(a,w)=>`its${a}.${w}`,(a,w)=>`${a}.${w}.${String(new Date().getFullYear()).slice(2)}`,(a,w)=>`${a}x${w}`];
- const out=new Set();for(let k=0;k<200&&out.size<12;k++){const t=T[Math.floor(Math.random()*T.length)],w=W[Math.floor(Math.random()*W.length)];const v=t(n,w).replace(/s{3,}/g,'ss');if(okName(v))out.add(v)}return[...out]}
+ const W=UWORDS[cat]||UWORDS.kalshi,T=[(a,w)=>`${a}.${w}`,(a,w)=>`${a}${w}`,(a,w)=>`${a}on${w}`,(a,w)=>`${a}x${w}`,(a,w)=>`${a}.${w.endsWith('s')?w:w+'s'}`];
+ const out=new Set();for(let k=0;k<200&&out.size<12;k++){const t=T[Math.floor(Math.random()*T.length)],w=W[Math.floor(Math.random()*W.length)];const v=t(n,w).replace(/s{3,}/g,'ss');if(okName(v)&&v.startsWith(n)&&(v.match(/\./g)||[]).length<=1)out.add(v)}return[...out]}
 let unCat=null;
 function unameSheet(){unCat=unCat||(me?.onboarding?.types||[])[0]||'kalshi';
  openSheet(`<h2 style="margin:0 0 4px">Username ideas</h2><p class="sub" style="margin:0 0 14px">Names that work on TikTok, Instagram and Facebook, checked for you. Tap a platform to double-check it yourself.</p>
