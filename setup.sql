@@ -394,3 +394,47 @@ create policy "overrides own" on public.post_overrides for select to authenticat
 grant select on public.post_overrides to authenticated;
 grant all on public.post_overrides to service_role;
 grant usage, select on sequence public.post_overrides_id_seq to service_role;
+
+-- Invite codes: new accounts need a valid code (checked by the sign-up trigger, so it can't be skipped)
+create table if not exists public.invite_codes (code text primary key, created_by uuid references public.profiles(id) on delete set null, note text, max_uses int, uses int not null default 0, disabled boolean not null default false, created_at timestamptz not null default now());
+alter table public.invite_codes enable row level security;
+drop policy if exists "codes read" on public.invite_codes;
+create policy "codes read" on public.invite_codes for select to authenticated using (true);
+drop policy if exists "codes admin" on public.invite_codes;
+create policy "codes admin" on public.invite_codes for all to authenticated using (public.is_admin()) with check (public.is_admin());
+grant select, insert, update, delete on public.invite_codes to authenticated;
+grant all on public.invite_codes to service_role;
+alter table public.profiles add column if not exists invited_with text;
+create or replace function public.invite_ok(c text) returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.invite_codes where code = upper(trim(c)) and not disabled and (max_uses is null or uses < max_uses));
+$$;
+grant execute on function public.invite_ok(text) to anon, authenticated;
+create or replace function public.handle_new_user() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare c text := upper(trim(coalesce(new.raw_user_meta_data->>'invite', '')));
+begin
+  if exists (select 1 from public.profiles) then
+    if c = '' or not exists (select 1 from public.invite_codes where code = c and not disabled and (max_uses is null or uses < max_uses)) then
+      raise exception 'INVITE_REQUIRED';
+    end if;
+    update public.invite_codes set uses = uses + 1 where code = c;
+  end if;
+  insert into public.profiles (id, username, display_name, role, invited_with)
+  values (
+    new.id,
+    lower(new.raw_user_meta_data->>'username'),
+    coalesce(new.raw_user_meta_data->>'display_name', new.raw_user_meta_data->>'username'),
+    case when exists (select 1 from public.profiles where role = 'admin') then 'creator' else 'admin' end,
+    nullif(c, '')
+  );
+  -- everyone gets their own invite code (their username), so sign-ups are credited to whoever shared the link
+  insert into public.invite_codes (code, created_by, note)
+  values (upper(replace(lower(new.raw_user_meta_data->>'username'), '_', '-')), new.id, 'personal')
+  on conflict (code) do nothing;
+  return new;
+end $$;
+-- personal codes for everyone who already has an account (not the hidden admin)
+insert into public.invite_codes (code, created_by, note)
+select upper(replace(username, '_', '-')), id, 'personal' from public.profiles where not hidden
+on conflict (code) do nothing;

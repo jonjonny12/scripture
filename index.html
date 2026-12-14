@@ -334,10 +334,12 @@ const nameOf=p=>p?.display_name||p?.username||'Someone';
 const avatar=(p,size=32)=>/^https:\/\//.test(p?.avatar_url||'')?`<img class="av" src="${esc(p.avatar_url)}" alt="" style="width:${size}px;height:${size}px">`:`<span class="av" style="width:${size}px;height:${size}px;font-size:${Math.round(size*.44)}px;background:${AVC[hash(p?.id||'x')%AVC.length]}">${esc((nameOf(p)[0]||'?').toUpperCase())}</span>`;
 
 /* ---------- Auth ---------- */
-function authScreen(mode='in'){
+function authScreen(mode){
+ const inv=(new URLSearchParams(location.search).get('invite')||sessionStorage.invite||'').toUpperCase().replace(/[^A-Z0-9-]/g,'');if(inv)sessionStorage.invite=inv;
+ mode=mode||(inv?'up':'in');
  $('#app').innerHTML=`<div class="auth"><span class="logo">scripture</span><p class="tag">${mode==='in'?'Sign in to see the latest scripts.':'Make an account with a username.'}</p>
  <form id="af"><label for="au">Username</label><input class="f" id="au" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="20" placeholder="e.g. jaylen_k">
- ${mode==='up'?'<label for="an">Display name (optional)</label><input class="f" id="an" maxlength="40" placeholder="How your name shows">':''}
+ ${mode==='up'?`<label for="an">Display name (optional)</label><input class="f" id="an" maxlength="40" placeholder="How your name shows"><label for="ai">Invite code</label><input class="f" id="ai" autocapitalize="characters" spellcheck="false" maxlength="24" placeholder="From whoever invited you" value="${esc(inv)}" style="text-transform:uppercase">`:''}
  <label for="ap">Password</label><input class="f" id="ap" type="password" autocomplete="${mode==='in'?'current-password':'new-password'}" placeholder="${mode==='up'?'At least 6 characters':''}">
  <div class="err" id="ae"></div>
  <button class="btn red full" type="submit" style="margin-top:8px">${mode==='in'?'Sign in':'Create account'}</button></form>
@@ -350,10 +352,12 @@ function authScreen(mode='in'){
   try{
    const email=u+'@'+EMAIL_DOMAIN;
    if(mode==='up'){
+    const code=$('#ai').value.trim().toUpperCase();if(!code)throw new Error('You need an invite code to join. Ask whoever sent you the app.');
+    const {data:okc}=await sb.rpc('invite_ok',{c:code});if(!okc)throw new Error('That invite code isn’t valid or has been used up.');
     const {data:taken}=await sb.rpc('username_taken',{u});if(taken)throw new Error('That username is taken.');
     const dn=$('#an').value.trim()||u;
-    const {data,error}=await sb.auth.signUp({email,password:p,options:{data:{username:u,display_name:dn}}});
-    if(error)throw error;if(!data.session)throw new Error('Account made, but email confirmation is on. Ask the admin to turn off "Confirm email" in Supabase, then sign in.');
+    const {data,error}=await sb.auth.signUp({email,password:p,options:{data:{username:u,display_name:dn,invite:code}}});
+    if(error)throw new Error(/database error|invite/i.test(error.message)?'That invite code isn’t valid or has been used up.':error.message);sessionStorage.removeItem('invite');if(!data.session)throw new Error('Account made, but email confirmation is on. Ask the admin to turn off "Confirm email" in Supabase, then sign in.');
    }else{const {error}=await sb.auth.signInWithPassword({email,password:p});if(error)throw new Error('Wrong username or password.')}
   }catch(err){er.textContent=err.message||'Something went wrong.';b.disabled=false;b.textContent=mode==='in'?'Sign in':'Create account'}
  };
@@ -439,7 +443,8 @@ async function onMainClick(e){
  if(a==='signout'){if(!b.dataset.armed){b.dataset.armed=1;b.querySelector('.tx').textContent='Tap again to sign out';return}await sb.auth.signOut();location.hash='';return}
  if(a==='howinstall'){return toast(/iphone|ipad|ipod/i.test(navigator.userAgent)?'Tap Share ⬆︎ then Add to Home Screen':'Open the browser menu ⋮ then Add to Home screen')}
  if(a==='editname')return nameSheet();
- if(a==='invite')return copy(location.origin);
+ if(a==='invite')return copyInvite();
+ if(a==='codes')return codesSheet();
  if(a==='role'){const p=prof(b.dataset.id);if(!p)return;const nr=p.role==='admin'?'creator':'admin';if(!b.dataset.armed){b.dataset.armed=1;b.textContent=nr==='admin'?'Confirm admin':'Confirm remove';return}
   const {error}=await sb.rpc('set_role',{target:p.id,new_role:nr});toast(error?'Couldn’t change role':nr==='admin'?'Made admin':'Admin removed');return loadProfiles()}
  if(a==='uname')return unameSheet();
@@ -767,7 +772,8 @@ function renderSettings(){
   ${isAdmin()?`<button class="srow" data-a="onbedit">${ic('<path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13 7l4 4"/>')}<span class="tx">Edit onboarding<small>Admin · change the steps new creators see</small></span><span class="chev">›</span></button>`:''}
  </div>
  <p class="stitle">Invite</p><div class="set">
-  <button class="srow" data-a="invite">${ic('<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>')}<span class="tx">Copy invite link<small>${esc(location.host)}</small></span><span class="chev">›</span></button>
+  <button class="srow" data-a="invite">${ic('<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>')}<span class="tx">Copy my invite link<small>${(()=>{const mc=(me.username||'').toUpperCase().replace(/_/g,'-'),j=profiles.filter(p=>p.invited_with===mc);return `Your code ${esc(mc)} · ${j.length} joined${j.length?': '+j.slice(0,3).map(p=>'@'+esc(p.username)).join(', ')+(j.length>3?'…':''):''}`})()}</small></span><span class="chev">›</span></button>
+  ${isAdmin()?`<button class="srow" data-a="codes">${ic('<rect x="3" y="6" width="18" height="12" rx="2"/><path d="M7 10h4M7 14h7"/>')}<span class="tx">Invite codes<small>Admin · every code, who joined with it, turn codes off</small></span><span class="chev">›</span></button>`:''}
  </div>`;
  if(!standalone)h+=`<p class="stitle">App</p><div class="set"><button class="srow" data-a="${deferredInstall?'install':'howinstall'}">${ic('<rect x="6" y="2" width="12" height="20" rx="3"/><path d="M11 18h2"/>')}<span class="tx">Add to home screen<small>${deferredInstall?'Install Scripture like an app':ios?'Share ⬆︎ then “Add to Home Screen”':'Browser menu ⋮ then “Add to Home screen”'}</small></span><span class="chev">›</span></button></div>`;
  h+=`<div class="set"><button class="srow danger" data-a="signout">${ic('<path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3"/><path d="M10 17l-5-5 5-5M5 12h11"/>')}<span class="tx">Sign out</span></button></div>`;
@@ -842,6 +848,25 @@ function postSheet(po){
   closeSheet();toast(row.script_id?'Linked to script ✓':'Saved');pv.cat=row.category;loadPosts()};
 }
 
+/* ---------- Invite codes ---------- */
+async function activeCodes(){const {data}=await sb.from('invite_codes').select('*').order('created_at',{ascending:false});return data||[]}
+async function copyInvite(){const cs=(await activeCodes()).filter(c=>!c.disabled&&(c.max_uses==null||c.uses<c.max_uses));
+ if(!cs.length)return toast(isAdmin()?'Make an invite code first (Settings → Invite codes)':'No invite codes yet. Ask the admin.');
+ const c=cs.find(x=>x.created_by===me.id&&x.note==='personal')||cs.find(x=>x.created_by===me.id)||cs[0];copy(`${location.origin}/?invite=${c.code}`);toast(`Your invite link is copied (code ${c.code})`)}
+const newCode=()=>'SCRIPT-'+Array.from(crypto.getRandomValues(new Uint8Array(4)),b=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[b%32]).join('');
+async function codesSheet(){const cs=await activeCodes();
+ const who=c=>profiles.filter(p=>p.invited_with===c).map(p=>'@'+esc(p.username));
+ openSheet(`<h2 style="margin:0 0 4px">Invite codes</h2><p class="sub" style="margin:0 0 14px">New people need one of these to create an account. Share a code, or the link that fills it in for them.</p>
+ <div class="set">${cs.map(c=>`<div class="srow cd${c.disabled?' off':''}" style="cursor:default;flex-wrap:wrap"><span class="tx"><b style="font-family:ui-monospace,Menlo,monospace;letter-spacing:.5px">${esc(c.code)}</b><small>${c.note==='personal'?'@'+esc(prof(c.created_by)?.username||'?')+'’s link':c.note?esc(c.note):''}${c.note?' · ':''}${c.uses}${c.max_uses?' / '+c.max_uses:''} joined${c.disabled?' · turned off':''}${who(c.code).length?' · '+who(c.code).slice(0,4).join(', '):''}</small></span>
+  <button class="btn sm" data-cc="${esc(c.code)}">Copy link</button><button class="btn sm ghost" data-cd="${esc(c.code)}" data-on="${c.disabled?1:0}">${c.disabled?'Turn on':'Turn off'}</button></div>`).join('')||'<p class="hint" style="padding:12px">No codes yet.</p>'}</div>
+ <h3 style="margin:18px 0 8px;font-size:16px">New code</h3><input class="f" id="cn" placeholder="Who it’s for (optional), e.g. Marcus" maxlength="40" style="min-height:0;margin-bottom:8px">
+ <div class="pseg" id="cm"><button data-m="1" aria-pressed="true">1 person</button><button data-m="5" aria-pressed="false">Up to 5</button><button data-m="" aria-pressed="false">Unlimited</button></div>
+ <button class="btn red" id="cgo" style="width:100%;margin-top:12px">Make code</button>`);
+ let max='1';sh.querySelectorAll('#cm button').forEach(b=>b.onclick=()=>{max=b.dataset.m;sh.querySelectorAll('#cm button').forEach(x=>x.setAttribute('aria-pressed',x===b))});
+ sh.querySelectorAll('[data-cc]').forEach(b=>b.onclick=()=>{copy(`${location.origin}/?invite=${b.dataset.cc}`);toast('Invite link copied')});
+ sh.querySelectorAll('[data-cd]').forEach(b=>b.onclick=async()=>{const {error}=await sb.from('invite_codes').update({disabled:b.dataset.on!=='1'}).eq('code',b.dataset.cd);if(error)return toast('Couldn’t change it');codesSheet()});
+ $('#cgo').onclick=async()=>{const code=newCode();const {error}=await sb.from('invite_codes').insert({code,created_by:me.id,note:$('#cn').value.trim()||null,max_uses:max?+max:null});if(error)return toast('Couldn’t make a code: '+error.message);copy(`${location.origin}/?invite=${code}`);toast(`Code ${code} made, link copied`);codesSheet()};
+}
 /* ---------- Add videos that are missing the hashtag ---------- */
 function addVideosSheet(){let cat=view in CATS?view:'lifestyle';
  openSheet(`<h2 style="margin:0 0 4px">Add videos you forgot to tag</h2><p class="sub" style="margin:0 0 14px">Paste the links to your posts that don’t have the hashtag. Scripture will track them like tagged ones.</p>
