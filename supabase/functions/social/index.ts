@@ -723,6 +723,23 @@ Deno.serve(async (req) => {
       return json({ added: added.length, bad });
     }
 
+    if (path === "/remove-user" && req.method === "POST") {
+      // Admin only: deletes the account so it can't sign in (their profile and data go with it).
+      const user = await userFrom(req);
+      if (!user) return json({ error: "Sign in again" }, 401);
+      const { data: me } = await admin.from("profiles").select("role").eq("id", user.id).maybeSingle();
+      if (me?.role !== "admin") return json({ error: "Only an admin can remove people" }, 403);
+      const { id = "" } = await req.json().catch(() => ({}));
+      if (!id || id === user.id) return json({ error: "Pick someone else" }, 400);
+      const { data: target } = await admin.from("profiles").select("role").eq("id", id).maybeSingle();
+      if (target?.role === "admin") return json({ error: "Remove their admin role first" }, 400);
+      await admin.from("invite_codes").update({ disabled: true }).eq("created_by", id);
+      const { error } = await admin.auth.admin.deleteUser(id);
+      if (error) return json({ error: "Couldn't remove: " + error.message }, 500);
+      await admin.from("profiles").delete().eq("id", id);
+      return json({ ok: true });
+    }
+
     if (path === "/autolink" && req.method === "POST") {
       const user = await userFrom(req);
       if (!user) return json({ error: "Sign in again" }, 401);

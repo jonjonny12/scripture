@@ -445,6 +445,8 @@ async function onMainClick(e){
  if(a==='editname')return nameSheet();
  if(a==='invite')return copyInvite();
  if(a==='codes')return codesSheet();
+ if(a==='kick'){const p=prof(b.dataset.id);if(!p)return;if(!b.dataset.armed){b.dataset.armed=1;b.textContent='Delete @'+p.username+'?';return}
+  b.disabled=true;b.textContent='Removing…';try{await callFn('/remove-user',{id:p.id});toast('@'+p.username+' removed');await loadProfiles();render()}catch(e){toast(e.message);b.disabled=false;b.textContent='Remove'}return}
  if(a==='role'){const p=prof(b.dataset.id);if(!p)return;const nr=p.role==='admin'?'creator':'admin';if(!b.dataset.armed){b.dataset.armed=1;b.textContent=nr==='admin'?'Confirm admin':'Confirm remove';return}
   const {error}=await sb.rpc('set_role',{target:p.id,new_role:nr});toast(error?'Couldn’t change role':nr==='admin'?'Made admin':'Admin removed');return loadProfiles()}
  if(a==='uname')return unameSheet();
@@ -747,7 +749,7 @@ function renderCreators(){
  else h+=meCard+`
  <div class="hero" style="margin-top:14px"><div class="lbh"><span>Creator</span><span class="n">Views</span><span class="n">Used</span><span class="n">Added</span></div>${board.map((x,i)=>`<div class="lb click" data-a="openprof" data-u="${esc(x.p.username)}" role="button" tabindex="0"><span class="rk ${i<3?'top':''}">${i+1}</span>${avatar(x.p,34)}<span class="who" style="flex:1"><b>${esc(nameOf(x.p))}${x.p.id===me.id?' (you)':''}${x.p.role==='admin'?'<span class="badge">ADMIN</span>':''}</b><small>@${esc(x.p.username)}</small></span><span class="n num">${fmt(x.views)}</span><span class="n num">${x.use}</span><span class="n num">${x.add}</span></div>`).join('')}
  ${anyViews?'':'<div class="soon">Tap anyone to see their posts. Views fill in automatically once linked accounts start tracking.</div>'}</div>
- ${isAdmin()?`<h2>Manage creators (${shown().length})</h2><div class="hero">${shown().filter(p=>p.id!==me.id).map(p=>`<div class="lb">${avatar(p,34)}<span class="who" style="flex:1"><b>${esc(nameOf(p))}${p.role==='admin'?'<span class="badge">ADMIN</span>':''}</b><small>@${esc(p.username)} · joined ${new Date(p.created_at).toLocaleDateString('en-US',{month:'short',year:'numeric'})}</small></span><button class="btn ghost" data-a="role" data-id="${esc(p.id)}" style="height:36px;font-size:13px">${p.role==='admin'?'Remove admin':'Make admin'}</button></div>`).join('')||'<div class="lbl" style="padding:8px 2px">No one else yet. Send them the invite link.</div>'}</div>`:''}`;
+ ${isAdmin()?`<h2>Manage creators (${shown().length})</h2><div class="hero">${shown().filter(p=>p.id!==me.id).map(p=>`<div class="lb">${avatar(p,34)}<span class="who" style="flex:1"><b>${esc(nameOf(p))}${p.role==='admin'?'<span class="badge">ADMIN</span>':''}</b><small>@${esc(p.username)} · joined ${new Date(p.created_at).toLocaleDateString('en-US',{month:'short',year:'numeric'})}${p.invited_with?` · via ${esc(p.invited_with)}`:' · no invite code'}</small></span><button class="btn ghost" data-a="role" data-id="${esc(p.id)}" style="height:36px;font-size:13px">${p.role==='admin'?'Remove admin':'Make admin'}</button><button class="btn ghost" data-a="kick" data-id="${esc(p.id)}" style="height:36px;font-size:13px;color:#ff6b81">Remove</button></div>`).join('')||'<div class="lbl" style="padding:8px 2px">No one else yet. Send them the invite link.</div>'}</div>`:''}`;
  setMain(h);
 }
 function renderSettings(){
