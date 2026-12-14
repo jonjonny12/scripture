@@ -917,6 +917,7 @@ const score=r=>!r?0:Object.values(r).reduce((s,v)=>s+(v==='free'?2:v==='unknown'
 // The steps live in app_config.onboarding so an admin can edit them in the app (Settings → Edit onboarding).
 // Each step: {id, kind:'choice'|'guide'|'connect'|'done', title, body, checklist:[], options:[{value,label,desc}], only:[categories], image}
 const ONB_DEFAULT={steps:[
+ {id:'welcome',kind:'guide',title:'Welcome to Scripture',body:'Watch this 30-second intro to see how UGC creators get views and get paid. Then we’ll set up your accounts together.',video:'media/welcome.mp4',poster:'media/welcome-poster.jpg',checklist:[]},
  {id:'type',kind:'choice',title:'What type of account are you making?',body:'Pick what this account will post. You can pick more than one.',multi:true,
   options:[{value:'kalshi',label:'Kalshi',desc:'Prediction-market and money content'},{value:'fomo',label:'FOMO',desc:'Urgency and hype content'},{value:'political',label:'Political',desc:'News reactions and politics'},{value:'lifestyle',label:'Lifestyle',desc:'Day-in-the-life content'}]},
  {id:'names',kind:'names',title:'Pick your username',body:'Use the same name on every platform so people can find you. Get ideas that are free everywhere:'},
