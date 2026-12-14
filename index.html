@@ -162,6 +162,8 @@ h2{font:800 17px Montserrat,sans-serif;margin:20px 0 10px}
 .ob-top{display:flex;align-items:center;gap:12px;padding:calc(14px + env(safe-area-inset-top,0px)) 18px 6px}.ob-bar{flex:1;height:5px;border-radius:9px;background:var(--card2);overflow:hidden}.ob-bar span{display:block;height:100%;background:var(--red);border-radius:9px;transition:width .3s}
 .ob-skip{background:none;border:0;color:var(--mute);font-size:14px;font-weight:600;cursor:pointer;padding:6px}
 .ob-c{flex:1;overflow:auto;padding:14px 20px 20px}.ob-n{color:var(--mute);font-size:13px;margin:0 0 6px}.ob-c h1{font-size:26px;line-height:1.15;margin:0 0 10px}.ob-b{color:#c9c9d3;font-size:15.5px;line-height:1.5;margin:0 0 16px;white-space:pre-line}
+.ob-vid{margin:0 0 16px;border-radius:16px;overflow:hidden;background:#000;border:1px solid var(--line)}.ob-vid video{width:100%;max-height:52vh;display:block;background:#000}
+.oe-img video{width:64px;height:64px;object-fit:cover;border-radius:10px;background:#000}
 .ob-img{width:100%;border-radius:14px;margin:0 0 16px;border:1px solid var(--line)}
 .ob-opts,.ob-list{display:flex;flex-direction:column;gap:10px}
 .ob-opt{position:relative;text-align:left;background:var(--card);border:1.5px solid var(--line);border-radius:16px;padding:15px 48px 15px 16px;cursor:pointer;color:inherit;display:flex;flex-direction:column;gap:3px}.ob-opt b{font-size:17px}.ob-opt span{color:var(--mute);font-size:13.5px}
@@ -935,11 +937,12 @@ function needsOnb(){const o=me?.onboarding;return !o||(!o.done&&!o.skipped)}
 async function saveOnb(patch){onbState={...onbState,...patch};if(onbPreview)return;me.onboarding=onbState;await sb.from('profiles').update({onboarding:onbState}).eq('id',me.id)}
 async function openOnb(preview=false){onbPreview=preview;await loadOnbCfg();onbState=preview?{step:0,types:[]}:{step:0,types:[],...(me.onboarding||{})};drawOnb()}
 function closeOnb(){$('#onb')?.remove()}
-function drawOnb(){
+function drawOnb(){$('#onb video')?.pause();
  const steps=onbSteps(onbState);let i=Math.min(onbState.step||0,steps.length-1);const s=steps[i];if(!s)return finishOnb();
  let el=$('#onb');if(!el){el=document.createElement('div');el.id='onb';$('#phone').appendChild(el)}
  const tick=onbState.ticks||{},sel=new Set(onbState.types||[]);
  let body=`<p class="ob-b">${esc(s.body||'')}</p>`;
+ if(s.video)body+=`<div class="ob-vid"><video src="${esc(s.video)}" playsinline controls preload="metadata"${s.poster?` poster="${esc(s.poster)}"`:''}></video></div>`;
  if(s.image)body+=`<img class="ob-img" src="${esc(s.image)}" alt="">`;
  if(s.kind==='choice')body+=`<div class="ob-opts">${(s.options||[]).map(o=>`<button class="ob-opt${CAT_LOGO[o.value]?' lg':''}" data-v="${esc(o.value)}" aria-pressed="${sel.has(o.value)}">${CAT_LOGO[o.value]||''}<span class="ob-ot"><b>${esc(o.label)}</b>${o.desc?`<span>${esc(o.desc)}</span>`:''}</span><i></i></button>`).join('')}</div>`;
  if(s.checklist?.length)body+=`<div class="ob-list">${s.checklist.map((c,k)=>`<button class="ob-chk" data-k="${s.id}:${k}" aria-pressed="${!!tick[s.id+':'+k]}"><i></i><span>${esc(c)}</span></button>`).join('')}</div>`;
@@ -977,6 +980,7 @@ async function renderOnbEdit(){
   ${s.kind==='choice'?`<label>Options (one per line: Label | short description)</label><textarea class="f oe-f oe-ta" data-k="options">${esc((s.options||[]).map(o=>o.label+(o.desc?' | '+o.desc:'')).join('\n'))}</textarea>
    <label class="oe-ck"><input type="checkbox" class="oe-f" data-k="multi" ${s.multi?'checked':''}> Allow picking more than one</label>`:''}
   ${s.kind==='guide'||s.kind==='connect'||s.kind==='names'?`<label>Checklist (one item per line, optional)</label><textarea class="f oe-f oe-ta" data-k="checklist">${esc((s.checklist||[]).join('\n'))}</textarea>`:''}
+  <label>Video (optional, e.g. you explaining this step)</label><div class="oe-img">${s.video?`<video src="${esc(s.video)}" muted playsinline preload="metadata"></video><button class="btn ghost" data-m="novid">Remove</button>`:''}<button class="btn" data-m="vid">${s.video?'Change video':'Add video'}</button></div>
   <label>Picture (optional, e.g. a screenshot showing where to tap)</label><div class="oe-img">${s.image?`<img src="${esc(s.image)}" alt=""><button class="btn ghost" data-m="noimg">Remove</button>`:''}<button class="btn" data-m="img">${s.image?'Change':'Add picture'}</button></div>
   <label>Only show for</label><div class="pseg oe-only">${Object.entries(CATS).map(([k,l])=>`<button data-c="${k}" aria-pressed="${(s.only||[]).includes(k)}">${l}</button>`).join('')}</div><p class="hint">Leave all off to show it to everyone.</p>
  </div>`).join('');
@@ -993,6 +997,11 @@ async function renderOnbEdit(){
   card.querySelectorAll('[data-m]').forEach(b=>b.onclick=async()=>{const a=b.dataset.m,L=onbDraft.steps;
    if(a==='up'){[L[i-1],L[i]]=[L[i],L[i-1]]}else if(a==='down'){[L[i+1],L[i]]=[L[i],L[i+1]]}else if(a==='del'){if(!b.dataset.armed){b.dataset.armed=1;b.textContent='Delete?';return}L.splice(i,1)}
    else if(a==='noimg'){delete s.image}
+   else if(a==='novid'){delete s.video}
+   else if(a==='vid'){const inp=document.createElement('input');inp.type='file';inp.accept='video/*';inp.onchange=async()=>{const f=inp.files[0];if(!f)return;b.disabled=true;b.textContent='Uploading…';try{
+     if(f.size>MAXB){const {url}=await bigUpload(f,p=>b.textContent=`Uploading ${Math.round(p*100)}%`);s.video=url}
+     else{const path=`onb-${Date.now()}.${(f.name.split('.').pop()||'mp4').toLowerCase().replace(/[^a-z0-9]/g,'')}`;const {error}=await sb.storage.from('media').upload(path,f,{contentType:f.type||'video/mp4'});if(error)throw error;s.video=sb.storage.from('media').getPublicUrl(path).data.publicUrl}
+     toast('Video added. Tap Save to make it live.');lastHTML='';renderOnbEdit()}catch(e){toast('Upload failed: '+(e.message||''));b.disabled=false;b.textContent='Add video'}};inp.click();return}
    else if(a==='img'){const inp=document.createElement('input');inp.type='file';inp.accept='image/*';inp.onchange=async()=>{const f=inp.files[0];if(!f)return;b.textContent='Uploading…';try{const path=`onb-${Date.now()}.${(f.name.split('.').pop()||'jpg').toLowerCase().replace(/[^a-z0-9]/g,'')}`;const {error}=await sb.storage.from('media').upload(path,f,{contentType:f.type});if(error)throw error;s.image=sb.storage.from('media').getPublicUrl(path).data.publicUrl;lastHTML='';renderOnbEdit()}catch(e){toast('Upload failed');b.textContent='Add picture'}};inp.click();return}
    lastHTML='';renderOnbEdit()})});
  $('#oeAdd').onclick=()=>{onbDraft.steps.splice(Math.max(0,onbDraft.steps.length-1),0,{id:'s'+Date.now().toString(36),kind:'guide',title:'New step',body:'',checklist:[]});lastHTML='';renderOnbEdit()};
