@@ -165,6 +165,8 @@ h2{font:800 17px Montserrat,sans-serif;margin:20px 0 10px}
 .ob-img{width:100%;border-radius:14px;margin:0 0 16px;border:1px solid var(--line)}
 .ob-opts,.ob-list{display:flex;flex-direction:column;gap:10px}
 .ob-opt{position:relative;text-align:left;background:var(--card);border:1.5px solid var(--line);border-radius:16px;padding:15px 48px 15px 16px;cursor:pointer;color:inherit;display:flex;flex-direction:column;gap:3px}.ob-opt b{font-size:17px}.ob-opt span{color:var(--mute);font-size:13.5px}
+.ob-opt.lg{flex-direction:row;align-items:center;gap:14px}.ob-ot{display:flex;flex-direction:column;gap:3px;min-width:0}.ob-ot span{color:var(--mute);font-size:13.5px}
+.ob-lg{flex:none;width:46px;height:46px;border-radius:12px;object-fit:cover;display:block}.ob-lg.ic{display:grid;place-items:center;background:#ff3b5c1f;color:var(--red)}.ob-lg.ic svg{width:26px;height:26px}
 .ob-opt i{position:absolute;right:16px;top:50%;width:22px;height:22px;margin-top:-11px;border-radius:50%;border:2px solid #555}.ob-opt[aria-pressed=true]{border-color:var(--red);background:#ff3b5c14}.ob-opt[aria-pressed=true] i{border-color:var(--red);background:var(--red);box-shadow:inset 0 0 0 4px var(--card)}
 .ob-chk{display:flex;gap:12px;align-items:flex-start;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:13px 14px;cursor:pointer;color:inherit;font-size:15px;line-height:1.4}
 .ob-chk i{flex:none;width:22px;height:22px;border-radius:7px;border:2px solid #555;margin-top:-1px;display:grid;place-items:center}.ob-chk[aria-pressed=true] i{background:#2fbf71;border-color:#2fbf71}.ob-chk[aria-pressed=true] i::after{content:'✓';color:#fff;font-size:14px;font-style:normal;font-weight:800}.ob-chk[aria-pressed=true] span{color:var(--mute);text-decoration:line-through}
@@ -922,6 +924,9 @@ const ONB_DEFAULT={steps:[
  {id:'connect',kind:'connect',title:'Connect your accounts',body:'Link them so your views show up in Scripture automatically. You can also do this later in Settings.'},
  {id:'done',kind:'done',title:'You’re all set',body:'Pick a script in your category, film it, and post it with your hashtag. Your views will show up here.'}]};
 let onbCfg=null,onbState=null,onbPreview=false;
+// Category logos on the "what type of account" cards: partner logos for Kalshi and FOMO, Scripture's own icons for the rest.
+const CAT_LOGO={kalshi:'<img class="ob-lg" src="icons/kalshi-logo.png" alt="">',fomo:'<img class="ob-lg" src="icons/fomo-logo.png" alt="">',
+ political:'<span class="ob-lg ic">'+BICON.political+'</span>',lifestyle:'<span class="ob-lg ic">'+BICON.lifestyle+'</span>'};
 async function loadOnbCfg(){try{const {data}=await sb.from('app_config').select('value').eq('key','onboarding').maybeSingle();onbCfg=data?.value?.steps?.length?data.value:ONB_DEFAULT}catch{onbCfg=ONB_DEFAULT}return onbCfg}
 const onbSteps=st=>(onbCfg||ONB_DEFAULT).steps.filter(s=>!s.only?.length||s.only.some(c=>(st.types||[]).includes(c)));
 function needsOnb(){const o=me?.onboarding;return !o||(!o.done&&!o.skipped)}
@@ -934,7 +939,7 @@ function drawOnb(){
  const tick=onbState.ticks||{},sel=new Set(onbState.types||[]);
  let body=`<p class="ob-b">${esc(s.body||'')}</p>`;
  if(s.image)body+=`<img class="ob-img" src="${esc(s.image)}" alt="">`;
- if(s.kind==='choice')body+=`<div class="ob-opts">${(s.options||[]).map(o=>`<button class="ob-opt" data-v="${esc(o.value)}" aria-pressed="${sel.has(o.value)}"><b>${esc(o.label)}</b>${o.desc?`<span>${esc(o.desc)}</span>`:''}<i></i></button>`).join('')}</div>`;
+ if(s.kind==='choice')body+=`<div class="ob-opts">${(s.options||[]).map(o=>`<button class="ob-opt${CAT_LOGO[o.value]?' lg':''}" data-v="${esc(o.value)}" aria-pressed="${sel.has(o.value)}">${CAT_LOGO[o.value]||''}<span class="ob-ot"><b>${esc(o.label)}</b>${o.desc?`<span>${esc(o.desc)}</span>`:''}</span><i></i></button>`).join('')}</div>`;
  if(s.checklist?.length)body+=`<div class="ob-list">${s.checklist.map((c,k)=>`<button class="ob-chk" data-k="${s.id}:${k}" aria-pressed="${!!tick[s.id+':'+k]}"><i></i><span>${esc(c)}</span></button>`).join('')}</div>`;
  if(s.kind==='names')body+=`<button class="btn red" id="obNames" style="width:100%;margin-bottom:12px">Get username ideas</button>`;
  if(s.kind==='connect')body+=`<div class="ob-list">${Object.keys(PLAT).filter(k=>LIVE_PLAT[k]).map(k=>{const n=accounts.filter(a=>a.creator_id===me.id&&a.platform===k).length;return `<button class="ob-con" data-p="${k}"><span class="ic" style="color:${PCOL[k]}">${PLAT[k].slice(0,2).toUpperCase()}</span><span>${n?`${PLAT[k]} connected (${n})`:'Connect '+PLAT[k]}</span><em>${n?'＋ another':'›'}</em></button>`}).join('')}</div>`;
