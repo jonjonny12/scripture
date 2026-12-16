@@ -438,3 +438,19 @@ end $$;
 insert into public.invite_codes (code, created_by, note)
 select upper(replace(username, '_', '-')), id, 'personal' from public.profiles where not hidden
 on conflict (code) do nothing;
+
+-- USQR category (scripts + tracked posts tagged #usqr)
+alter table public.scripts drop constraint if exists scripts_cat_check;
+alter table public.scripts add constraint scripts_cat_check check (cat in ('kalshi','fomo','political','lifestyle','usqr'));
+alter table public.posts drop constraint if exists posts_category_check;
+alter table public.posts add constraint posts_category_check check (category in ('kalshi','fomo','political','lifestyle','usqr'));
+alter table public.post_overrides drop constraint if exists post_overrides_category_check;
+alter table public.post_overrides add constraint post_overrides_category_check check (category in ('kalshi','fomo','political','lifestyle','usqr'));
+-- If the onboarding was edited and saved, add USQR to its type step and tag list too
+update public.app_config set value = jsonb_set(value, '{steps}', (
+  select jsonb_agg(case
+    when st->>'kind'='choice' and not (st->'options' @> '[{"value":"usqr"}]') then jsonb_set(st,'{options}',(st->'options') || '[{"value":"usqr","label":"USQR","desc":"USQR content"}]')
+    when st->>'id'='tags' and st ? 'checklist' and not (st->'checklist' @> '["USQR → #usqr"]') then jsonb_set(st,'{checklist}',(st->'checklist') || '["USQR → #usqr"]')
+    else st end order by n)
+  from jsonb_array_elements(value->'steps') with ordinality as t(st,n)))
+where key='onboarding' and jsonb_typeof(value->'steps')='array';

@@ -199,9 +199,9 @@ h2{font:800 17px Montserrat,sans-serif;margin:20px 0 10px}
 .ent .v{margin-left:auto;font-weight:700;color:var(--grn);white-space:nowrap}
 .ent .x{width:36px;height:36px;border-radius:10px;border:0;background:var(--card2);color:var(--mute);cursor:pointer;flex:none}
 .ent small{display:block;color:var(--mute);font-size:12px}
-.tabs{position:absolute;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(6,1fr);background:#0a0a0df2;backdrop-filter:blur(10px);border-top:1px solid var(--line);padding:6px 4px calc(8px + var(--sb));z-index:10}
+.tabs{position:absolute;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(7,1fr);background:#0a0a0df2;backdrop-filter:blur(10px);border-top:1px solid var(--line);padding:6px 4px calc(8px + var(--sb));z-index:10}
 .tab{background:none;border:0;display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 0;min-height:52px;font-size:10.5px;font-weight:600;color:var(--mute);cursor:pointer;border-radius:12px}
-.tab svg{width:23px;height:23px}
+.tab svg{width:23px;height:23px}.tlogo{width:24px;height:24px;border-radius:50%;object-fit:cover;filter:grayscale(1) brightness(.75);opacity:.8;transition:filter .2s,opacity .2s}.tab[aria-current=page] .tlogo{filter:none;opacity:1}
 /* FOMO partner logo, tinted like the other tab icons */
 .tmask{width:23px;height:23px;display:block;background:currentColor}/* Kalshi partner app icon: the box with the name cut out */
 .tmask.kalshi{-webkit-mask:url(icons/kalshi-tile.png) center/contain no-repeat;mask:url(icons/kalshi-tile.png) center/contain no-repeat;width:22px;height:22px;margin:.5px 0}
@@ -285,8 +285,8 @@ select.f{appearance:none;background-image:linear-gradient(45deg,transparent 50%,
 <script>
 {
 const CFG=window.SCRIPTURE_CONFIG||{};
-const CATS={kalshi:'Kalshi',fomo:'FOMO',political:'Political',lifestyle:'Lifestyle'};
-const BLURB={kalshi:'Prediction-market scripts',fomo:'Urgency and hype scripts',political:'Politics-angle scripts',lifestyle:'Day-in-the-life and lifestyle scripts'};
+const CATS={kalshi:'Kalshi',fomo:'FOMO',political:'Political',lifestyle:'Lifestyle',usqr:'USQR'};
+const BLURB={kalshi:'Prediction-market scripts',fomo:'Urgency and hype scripts',political:'Politics-angle scripts',lifestyle:'Day-in-the-life and lifestyle scripts',usqr:'USQR scripts'};
 const PAL=['#22c55e','#f5a524','#7c8cff','#e879f9','#38bdf8','#fb7185','#a3e635'];
 const AVC=['#fe2c55','#7c3aed','#0ea5e9','#f59e0b','#10b981','#ec4899','#6366f1','#14b8a6'];
 const MON=['January','February','March','April','May','June','July','August','September','October','November','December'];
@@ -317,7 +317,7 @@ window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredIns
 const isAdmin=()=>me?.role==='admin';
 const canEditScript=s=>!!s&&(s.created_by===me?.id||isAdmin());
 const PLAT={tiktok:'TikTok',instagram:'Instagram',facebook:'Facebook'},PCOL={tiktok:'#25f4ee',instagram:'#e1306c',facebook:'#1877f2'};
-const PCATS={kalshi:'Kalshi',fomo:'FOMO',political:'Political',lifestyle:'Lifestyle'};
+const PCATS={kalshi:'Kalshi',fomo:'FOMO',political:'Political',lifestyle:'Lifestyle',usqr:'USQR'};
 const fmtN=n=>n==null?'—':Number(n)>=1e6?(n/1e6).toFixed(1).replace(/\.0$/,'')+'M':Number(n)>=1e3?(n/1e3).toFixed(1).replace(/\.0$/,'')+'k':String(n);
 let per='all';try{per=localStorage.getItem('per')||'all'}catch{}
 let gains={};
@@ -371,12 +371,12 @@ const BICON={
  lifestyle:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M10.6 3.2c.7 5 3.6 8 8.6 8.6-5 .7-7.9 3.6-8.6 8.6-.7-5-3.6-7.9-8.6-8.6 5-.6 7.9-3.6 8.6-8.6z"/><path d="M18.6 1.6c.3 1.9 1.4 3 3.3 3.3-1.9.3-3 1.4-3.3 3.3-.3-1.9-1.4-3-3.3-3.3 1.9-.3 3-1.4 3.3-3.3z"/><path d="M19.2 15.6c.2 1.3 1 2.1 2.3 2.3-1.3.2-2.1 1-2.3 2.3-.2-1.3-1-2.1-2.3-2.3 1.3-.2 2.1-1 2.3-2.3z"/></svg>',
  pnl:'<svg viewBox="0 0 24 24"><defs><mask id="mPnl"><rect width="24" height="24" fill="#fff"/><path d="M6.4 15.6l3.6-3.8 2.9 2.6 4.7-5.2" fill="none" stroke="#000" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/><path d="M14.6 8.6h3.6v3.6" fill="none" stroke="#000" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/></mask></defs><rect x="2.2" y="2.2" width="19.6" height="19.6" rx="5.4" fill="currentColor" mask="url(#mPnl)"/></svg>',
  creators:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M6.6 2.4h10.8v6.4a5.4 5.4 0 0 1-10.8 0z"/><path d="M6.4 4.4H3.6v1.4c0 2.3 1.5 4.1 3.6 4.5l.5-2.1c-1-.3-1.7-1.2-1.7-2.4zM17.6 4.4h2.8v1.4c0 2.3-1.5 4.1-3.6 4.5l-.5-2.1c1-.3 1.7-1.2 1.7-2.4z"/><rect x="10.7" y="13.6" width="2.6" height="4.2" rx=".4"/><rect x="6.8" y="17.6" width="10.4" height="3.8" rx="1.2"/></svg>'};
-const TABS=[['kalshi','Kalshi'],['fomo','FOMO'],['political','Political'],['lifestyle','Lifestyle'],['pnl','PnL'],['creators','Top']];
+const TABS=[['kalshi','Kalshi'],['fomo','FOMO'],['political','Political'],['lifestyle','Lifestyle'],['usqr','USQR'],['pnl','PnL'],['creators','Top']];
 function shell(){
  $('#app').innerHTML=`<header class="hdr"><span class="logo">scripture</span><button class="me" id="meBtn" aria-label="Settings"></button></header>
  <main id="main" aria-live="polite"></main>
  <button class="fab" id="fab" aria-label="Add script">+</button>
- <nav class="tabs" id="tabs">${TABS.map(([v,l])=>`<button class="tab" data-v="${v}">${v==='fomo'||v==='kalshi'?`<span class="tmask ${v}"></span>`:BICON[v]?BICON[v]:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICON[v]}</svg>`}${l}</button>`).join('')}</nav>`;
+ <nav class="tabs" id="tabs">${TABS.map(([v,l])=>`<button class="tab" data-v="${v}">${v==='usqr'?'<img class="tlogo" src="icons/usqr-tab.png" alt="">':v==='fomo'||v==='kalshi'?`<span class="tmask ${v}"></span>`:BICON[v]?BICON[v]:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICON[v]}</svg>`}${l}</button>`).join('')}</nav>`;
  $('#tabs').onclick=e=>{const t=e.target.closest('.tab');if(t){q='';location.hash=t.dataset.v;$('#main').scrollTop=0}};
  $('#meBtn').onclick=()=>{location.hash='settings';$('#main').scrollTop=0};
  $('#fab').onclick=()=>scriptSheet(null);
@@ -912,7 +912,7 @@ function proPicSheet(){let sel=null;
 }
 
 /* ---------- Username ideas + availability ---------- */
-const UWORDS={kalshi:['kalshi','predicts','odds','markets','calls','picks','bets'],fomo:['fomo','hype','drops','alerts','moves','wins'],political:['invests','markets','money','capital','finance','trades','wealth','stocks'],lifestyle:['life','daily','vlogs','diaries','era','world']};
+const UWORDS={kalshi:['kalshi','predicts','odds','markets','calls','picks','bets'],fomo:['fomo','hype','drops','alerts','moves','wins'],political:['invests','markets','money','capital','finance','trades','wealth','stocks'],lifestyle:['life','daily','vlogs','diaries','era','world'],usqr:['usqr','news','updates','daily','report','intel']};
 const UPROF={tiktok:n=>`https://www.tiktok.com/@${n}`,instagram:n=>`https://www.instagram.com/${n}/`,facebook:n=>`https://www.facebook.com/${n}`};
 // Names that work on all three: lowercase letters, numbers and single dots, 5–24 long, no dot at the start or end.
 const okName=n=>/^[a-z0-9](?:[a-z0-9]|\.(?!\.)){3,22}[a-z0-9]$/.test(n);
@@ -946,18 +946,18 @@ const score=r=>!r?0:Object.values(r).reduce((s,v)=>s+(v==='free'?2:v==='unknown'
 const ONB_DEFAULT={steps:[
  {id:'welcome',kind:'guide',title:'Welcome to Scripture',body:'Watch this quick intro to see how UGC creators get views and get paid. Then we’ll set up your accounts together.',video:'media/welcome.mp4?v=3',poster:'media/welcome-poster.jpg?v=2',checklist:[]},
  {id:'type',kind:'choice',title:'What type of account are you making?',body:'Pick what this account will post. You can pick more than one.',multi:true,
-  options:[{value:'kalshi',label:'Kalshi',desc:'Prediction-market and money content'},{value:'fomo',label:'FOMO',desc:'Urgency and hype content'},{value:'political',label:'Political',desc:'News reactions and politics'},{value:'lifestyle',label:'Lifestyle',desc:'Day-in-the-life content'}]},
+  options:[{value:'kalshi',label:'Kalshi',desc:'Prediction-market and money content'},{value:'fomo',label:'FOMO',desc:'Urgency and hype content'},{value:'political',label:'Political',desc:'News reactions and politics'},{value:'lifestyle',label:'Lifestyle',desc:'Day-in-the-life content'},{value:'usqr',label:'USQR',desc:'USQR content'}]},
  {id:'names',kind:'names',title:'Pick your username',body:'Use the same name on every platform so people can find you. Get ideas that are free everywhere:'},
  {id:'propic',kind:'propic',title:'Make your profile picture',body:'Upload a selfie and get a realistic, professional podcast-style photo of you to use on every account.'},
  {id:'tiktok',kind:'guide',title:'Set up your TikTok',body:'Make a fresh TikTok just for this content.',checklist:['Sign up with a new email (not your personal account)','Pick a username that fits the niche','Add a profile picture and a one-line bio','Settings → Account → switch to a Creator or Business account','Watch and like videos in your niche for a day before posting']},
  {id:'instagram',kind:'guide',title:'Set up your Instagram',body:'Use the same name as your TikTok so people can find you.',checklist:['Create a new Instagram with the same username','Settings → Account type and tools → Switch to professional account → Creator','Add the same picture and bio']},
  {id:'facebook',kind:'guide',title:'Set up your Facebook Page',body:'Optional, but more views for the same video.',checklist:['Create a Facebook Page with the same name','Add the same picture','Turn on Reels for the Page']},
- {id:'tags',kind:'guide',title:'Always tag your posts',body:'Scripture tracks your views by hashtag. Put the tag for your category in every caption:',checklist:['Kalshi → #kalshi','FOMO → #fomo','Political → #ww3 or #war','Lifestyle → #lifestyle']},
+ {id:'tags',kind:'guide',title:'Always tag your posts',body:'Scripture tracks your views by hashtag. Put the tag for your category in every caption:',checklist:['Kalshi → #kalshi','FOMO → #fomo','Political → #ww3 or #war','Lifestyle → #lifestyle','USQR → #usqr']},
  {id:'connect',kind:'connect',title:'Connect your accounts',body:'Link them so your views show up in Scripture automatically. You can also do this later in Settings.'},
  {id:'done',kind:'done',title:'You’re all set',body:'Pick a script in your category, film it, and post it with your hashtag. Your views will show up here.'}]};
 let onbCfg=null,onbState=null,onbPreview=false;
 // Category logos on the "what type of account" cards: partner logos for Kalshi and FOMO, Scripture's own icons for the rest.
-const CAT_LOGO={kalshi:'<img class="ob-lg" src="icons/kalshi-logo.png" alt="">',fomo:'<img class="ob-lg" src="icons/fomo-logo.png" alt="">',
+const CAT_LOGO={usqr:'<img class="ob-lg" src="icons/usqr-logo.png" alt="" style="border-radius:50%">',kalshi:'<img class="ob-lg" src="icons/kalshi-logo.png" alt="">',fomo:'<img class="ob-lg" src="icons/fomo-logo.png" alt="">',
  political:'<span class="ob-lg ic">'+BICON.political+'</span>',lifestyle:'<span class="ob-lg ic">'+BICON.lifestyle+'</span>'};
 async function loadOnbCfg(){try{const {data}=await sb.from('app_config').select('value').eq('key','onboarding').maybeSingle();onbCfg=data?.value?.steps?.length?data.value:ONB_DEFAULT}catch{onbCfg=ONB_DEFAULT}return onbCfg}
 const onbSteps=st=>(onbCfg||ONB_DEFAULT).steps.filter(s=>!s.only?.length||s.only.some(c=>(st.types||[]).includes(c)));

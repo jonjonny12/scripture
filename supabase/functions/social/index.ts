@@ -61,13 +61,14 @@ async function userFrom(req: Request) {
   return data.user ?? null;
 }
 
-// Which category a caption belongs to: #kalshi, #fomo, #ww3 / #war (political), or #lifestyle
+// Which category a caption belongs to: #kalshi, #fomo, #ww3 / #war (political), #lifestyle or #usqr
 function categoryOf(text: string): string | null {
   const t = (text || "").toLowerCase();
   if (/(^|\s|[^a-z0-9_])#kalshi\b/.test(t)) return "kalshi";
   if (/(^|\s|[^a-z0-9_])#fomo\b/.test(t)) return "fomo";
   if (/(^|\s|[^a-z0-9_])#(ww3|war)\b/.test(t)) return "political";
   if (/(^|\s|[^a-z0-9_])#lifestyle\b/.test(t)) return "lifestyle";
+  if (/(^|\s|[^a-z0-9_])#usqr\b/.test(t)) return "usqr";
   return null;
 }
 
@@ -295,7 +296,7 @@ function bestScript(idx: ReturnType<typeof scriptIndex>, caption: string, cat: s
 }
 // Political scripts are reaction templates: the same headline ("Tucker Carlson BROKE The Internet") gets reused
 // with different clips, so a caption can't tell which script was used. Only text-hook categories auto-link.
-const AUTO_CATS = ["kalshi", "fomo", "lifestyle"];
+const AUTO_CATS = ["kalshi", "fomo", "lifestyle", "usqr"];
 // Links only clear matches, and never touches a video someone linked (or unlinked) by hand.
 async function autoLink() {
   const { data: scripts } = await admin.from("scripts").select("id,cat,title,body");
@@ -700,7 +701,7 @@ Deno.serve(async (req) => {
       const user = await userFrom(req);
       if (!user) return json({ error: "Sign in again" }, 401);
       const { links = [], category = "" } = await req.json().catch(() => ({}));
-      if (!["kalshi", "fomo", "political", "lifestyle"].includes(category)) return json({ error: "Pick a category" }, 400);
+      if (!["kalshi", "fomo", "political", "lifestyle", "usqr"].includes(category)) return json({ error: "Pick a category" }, 400);
       const added: string[] = [], bad: string[] = [];
       for (let raw of (Array.isArray(links) ? links : []).slice(0, 20)) {
         raw = String(raw).trim(); if (!raw) continue;
