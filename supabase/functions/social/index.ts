@@ -22,10 +22,10 @@ const ANON_KEY = pickKey("SUPABASE_PUBLISHABLE_KEYS", "SUPABASE_ANON_KEY");
 // TikTok sandbox client key (public). The client secret lives in the TIKTOK_CLIENT_SECRET secret.
 const TT_KEY = Deno.env.get("TIKTOK_CLIENT_KEY") ?? "sbawae3es9ynlrywvw";
 const TT_SECRET = Deno.env.get("TIKTOK_CLIENT_SECRET") ?? "";
-const APP_URL = Deno.env.get("APP_URL") ?? "https://scripture-sand.vercel.app";
+const APP_URL = "https://scriptureugc.com";
 const FN_URL = `${SUPABASE_URL}/functions/v1/social`;
 // TikTok wants the redirect on the same domain as the website, so it can go through the site (vercel.json proxies /api/tiktok-callback here).
-const TT_REDIRECT = Deno.env.get("TT_REDIRECT") ?? `${FN_URL}/tiktok-callback`;
+const TT_REDIRECT = `${APP_URL}/api/tiktok-callback`;
 // Meta (Instagram + Facebook Pages) via Facebook Login for Business
 const META_APP_ID = Deno.env.get("META_APP_ID") ?? "860918267115132";
 const META_CONFIG_ID = Deno.env.get("META_CONFIG_ID") ?? "1625089682997802"; // Facebook Pages (user token)
