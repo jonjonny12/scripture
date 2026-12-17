@@ -854,7 +854,7 @@ function postSheet(po){
 async function activeCodes(){const {data}=await sb.from('invite_codes').select('*').order('created_at',{ascending:false});return data||[]}
 async function copyInvite(){const cs=(await activeCodes()).filter(c=>!c.disabled&&(c.max_uses==null||c.uses<c.max_uses));
  if(!cs.length)return toast(isAdmin()?'Make an invite code first (Settings → Invite codes)':'No invite codes yet. Ask the admin.');
- const c=cs.find(x=>x.created_by===me.id&&x.note==='personal')||cs.find(x=>x.created_by===me.id)||cs[0];copy(`${location.origin}/?invite=${c.code}`);toast(`Your invite link is copied (code ${c.code})`)}
+ const c=cs.find(x=>x.created_by===me.id&&x.note==='personal')||cs.find(x=>x.created_by===me.id)||cs[0];copy(`https://scriptureugc.com/?invite=${c.code}`);toast(`Your invite link is copied (code ${c.code})`)}
 const newCode=()=>'SCRIPT-'+Array.from(crypto.getRandomValues(new Uint8Array(4)),b=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[b%32]).join('');
 async function codesSheet(){const cs=await activeCodes();
  const who=c=>profiles.filter(p=>p.invited_with===c).map(p=>'@'+esc(p.username));
@@ -865,9 +865,9 @@ async function codesSheet(){const cs=await activeCodes();
  <div class="pseg" id="cm"><button data-m="1" aria-pressed="true">1 person</button><button data-m="5" aria-pressed="false">Up to 5</button><button data-m="" aria-pressed="false">Unlimited</button></div>
  <button class="btn red" id="cgo" style="width:100%;margin-top:12px">Make code</button>`);
  let max='1';sh.querySelectorAll('#cm button').forEach(b=>b.onclick=()=>{max=b.dataset.m;sh.querySelectorAll('#cm button').forEach(x=>x.setAttribute('aria-pressed',x===b))});
- sh.querySelectorAll('[data-cc]').forEach(b=>b.onclick=()=>{copy(`${location.origin}/?invite=${b.dataset.cc}`);toast('Invite link copied')});
+ sh.querySelectorAll('[data-cc]').forEach(b=>b.onclick=()=>{copy(`https://scriptureugc.com/?invite=${b.dataset.cc}`);toast('Invite link copied')});
  sh.querySelectorAll('[data-cd]').forEach(b=>b.onclick=async()=>{const {error}=await sb.from('invite_codes').update({disabled:b.dataset.on!=='1'}).eq('code',b.dataset.cd);if(error)return toast('Couldn’t change it');codesSheet()});
- $('#cgo').onclick=async()=>{const code=newCode();const {error}=await sb.from('invite_codes').insert({code,created_by:me.id,note:$('#cn').value.trim()||null,max_uses:max?+max:null});if(error)return toast('Couldn’t make a code: '+error.message);copy(`${location.origin}/?invite=${code}`);toast(`Code ${code} made, link copied`);codesSheet()};
+ $('#cgo').onclick=async()=>{const code=newCode();const {error}=await sb.from('invite_codes').insert({code,created_by:me.id,note:$('#cn').value.trim()||null,max_uses:max?+max:null});if(error)return toast('Couldn’t make a code: '+error.message);copy(`https://scriptureugc.com/?invite=${code}`);toast(`Code ${code} made, link copied`);codesSheet()};
 }
 /* ---------- Add videos that are missing the hashtag ---------- */
 function addVideosSheet(){let cat=view in CATS?view:'lifestyle';
