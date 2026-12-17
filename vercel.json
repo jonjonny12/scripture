@@ -1,0 +1,5 @@
+{
+  "rewrites": [
+    { "source": "/api/tiktok-callback", "destination": "https://djfpfukzxqnpvephoihj.supabase.co/functions/v1/social/tiktok-callback" }
+  ]
+}
