@@ -1076,14 +1076,25 @@ function paintSave(a){const b=$('#vs');if(!b||vList[vi]?.url!==a.url)return;cons
  if(st.err){b.textContent='Retry save';b.classList.remove('ready');return}
  if(st.file){b.textContent=st.want?'Tap to save':'Save';b.classList.toggle('ready',!!st.want);return}
  b.textContent=st.p?`Save · ${Math.round(st.p*100)}%`:'Save'}
+const isAndroid=/Android/i.test(navigator.userAgent);
+// iPhone: only the share sheet can put a file in Photos, and it must open soon after a tap.
+// Android: a plain download saves straight to the phone, no menu.
 function saveMedia(a,b){let st=dl.get(a.url);
- if(st?.err){dl.delete(a.url);st=prefetch(a);toast('Trying again…');return}
+ if(st?.err){dl.delete(a.url);st=null;toast('Trying again…')}
  if(!st)st=prefetch(a);
- if(!st.file){st.want=true;b.textContent=st.p?`Getting it… ${Math.round(st.p*100)}%`:'Getting it…';st.wait.then(()=>{if(st.file)toast('Ready. Tap Save to put it in Photos.');else if(st.err)toast('Download stopped. Check your connection and tap Retry save.')});return}
- st.want=false;b.classList.remove('ready');
- if(navigator.canShare&&navigator.canShare({files:[st.file]})){
-  navigator.share({files:[st.file]}).catch(err=>{if(err?.name==='NotAllowedError'){st.want=true;paintSave(a);toast('Tap Save once more.')}else if(err?.name!=='AbortError')toast('Couldn’t open Save. Long-press the video instead.')});return}
- const u=URL.createObjectURL(st.file),l=document.createElement('a');l.href=u;l.download=st.file.name;document.body.append(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);toast('Saved ✓')}
+ if(st.file)return giveFile(a,st);
+ if(st.want)return;
+ st.want=true;b.textContent=st.p?`Getting it… ${Math.round(st.p*100)}%`:'Getting it…';
+ st.wait.then(()=>{if(st.err){toast('Download stopped. Check your connection and tap Retry save.');return}
+  if(!st.file||!$('#viewer').classList.contains('on')||vList[vi]?.url!==a.url)return;
+  giveFile(a,st)})}
+function giveFile(a,st){
+ if(!isAndroid&&navigator.canShare&&navigator.canShare({files:[st.file]})){
+  navigator.share({files:[st.file]}).then(()=>{st.want=false;paintSave(a);toast('Done ✓')}).catch(err=>{
+   if(err?.name==='NotAllowedError'){st.want=true;paintSave(a);toast('Ready. Tap Save to put it in Photos.')}
+   else{st.want=false;paintSave(a);if(err?.name!=='AbortError')toast('Couldn’t open Save. Long-press the video instead.')}});return}
+ st.want=false;paintSave(a);
+ const u=URL.createObjectURL(st.file),l=document.createElement('a');l.href=u;l.download=st.file.name;document.body.append(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),60000);toast(isAndroid?'Saved to your phone ✓':'Saved ✓')}
 // Swipe left/right through the material (arrows still work), swipe down to close.
 // Touches near the bottom are left for the video's own scrub bar.
 (()=>{const vb=$('#vbody'),V=$('#viewer');let x0=null,y0=0,dx=0,dy=0,dir=null,el=null;
