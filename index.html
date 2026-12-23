@@ -417,9 +417,9 @@ function authScreen(mode){
  const inv=(new URLSearchParams(location.search).get('invite')||sessionStorage.invite||'').toUpperCase().replace(/[^A-Z0-9-]/g,'');if(inv)sessionStorage.invite=inv;
  mode=mode||(inv?'up':'in');
  $('#app').innerHTML=`<div class="auth"><span class="logo">scripture</span><p class="tag">${mode==='in'?'Sign in to see the latest scripts.':'Make an account with a username.'}</p>
- <form id="af"><label for="au">Username</label><input class="f" id="au" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="20" placeholder="e.g. jaylen_k">
- ${mode==='up'?`<label for="an">Display name (optional)</label><input class="f" id="an" maxlength="40" placeholder="How your name shows"><label for="ai">Invite code</label><input class="f" id="ai" autocapitalize="characters" spellcheck="false" maxlength="24" placeholder="From whoever invited you" value="${esc(inv)}" style="text-transform:uppercase">`:''}
- <label for="ap">Password</label><input class="f" id="ap" type="password" autocomplete="${mode==='in'?'current-password':'new-password'}" placeholder="${mode==='up'?'At least 6 characters':''}">
+ <form id="af" method="post" action="/"><label for="au">Username</label><input class="f" id="au" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="20" placeholder="e.g. jaylen_k">
+ ${mode==='up'?`<label for="an">Display name (optional)</label><input class="f" id="an" name="nickname" autocomplete="nickname" maxlength="40" placeholder="How your name shows"><label for="ai">Invite code</label><input class="f" id="ai" name="invite" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="24" placeholder="From whoever invited you" value="${esc(inv)}" style="text-transform:uppercase">`:''}
+ <label for="ap">Password</label><input class="f" id="ap" name="password" type="password" ${mode==='up'?'minlength="6" passwordrules="minlength: 12; allowed: lower, upper, digit, [-];" ':''}autocomplete="${mode==='in'?'current-password':'new-password'}" placeholder="${mode==='up'?'At least 6 characters':''}">
  <div class="err" id="ae"></div>
  <button class="btn red full" type="submit" style="margin-top:8px">${mode==='in'?'Sign in':'Create account'}</button></form>
  <button class="btn ghost full" id="aswap" style="margin-top:10px">${mode==='in'?'New here? Create an account':'Have an account? Sign in'}</button></div>`;
