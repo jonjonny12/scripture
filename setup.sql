@@ -490,3 +490,12 @@ end $$;
 revoke all on function public.tiktok_profile_on_connect() from public, anon, authenticated;
 drop trigger if exists tiktok_profile_on_connect on public.social_accounts;
 create trigger tiktok_profile_on_connect after insert on public.social_accounts for each row when (new.platform = 'tiktok' and new.external_id is not null) execute function public.tiktok_profile_on_connect();
+
+-- Password reset links made by admins (supabase/functions/reset-password). Only the function can read these.
+create table if not exists public.password_resets (token_hash text primary key, user_id uuid not null references public.profiles(id) on delete cascade, created_by uuid references public.profiles(id) on delete set null, created_at timestamptz not null default now(), expires_at timestamptz not null, used_at timestamptz);
+alter table public.password_resets enable row level security;
+revoke all on public.password_resets from anon, authenticated;
+grant all on public.password_resets to service_role;
+create or replace function public.end_sessions(uid uuid) returns void language sql security definer set search_path = '' as $$ delete from auth.sessions where user_id = uid $$;
+revoke all on function public.end_sessions(uuid) from public, anon, authenticated;
+grant execute on function public.end_sessions(uuid) to service_role;

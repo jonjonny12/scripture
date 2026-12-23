@@ -151,6 +151,8 @@ h2{font:800 17px Montserrat,sans-serif;margin:20px 0 10px}
 .day{aspect-ratio:1/1.15;border-radius:10px;border:1px solid var(--line);background:var(--card);padding:4px;display:flex;flex-direction:column;justify-content:space-between;cursor:pointer;text-align:left}
 .day.blank{visibility:hidden}.day .d{font-size:11px;color:var(--mute);font-weight:600}.day .a{font-size:11px;font-weight:700;letter-spacing:-.3px;white-space:nowrap;overflow:hidden}
 .day.today{border-color:#fff}.day.g .d{color:#fff}
+.fpw{margin-top:18px;padding:16px;border:1px solid var(--line);border-radius:16px;font-size:14px;line-height:1.5}.fpw p{margin:4px 0 8px;color:#a0a0aa}.fpw ol{margin:0 0 14px;padding-left:20px}.fpw .btn{display:flex;align-items:center;justify-content:center;text-decoration:none}.fpw .btn+.btn{margin-top:8px}
+.lb.mc{flex-wrap:wrap}.mcb{flex:1 0 100%;display:flex;gap:8px;padding-left:44px}.mcb .btn{flex:1 1 auto;padding:0 8px;white-space:nowrap}.rlink{display:block;padding:14px;border-radius:14px;border:1px solid var(--line);font-size:14px;line-height:1.45;overflow-wrap:anywhere;user-select:all;-webkit-user-select:all;margin:14px 0}
 .wk,.src,.lb{display:flex;align-items:center;gap:10px;padding:11px 2px;border-top:1px solid var(--line);font-size:14px}
 .toptabs{margin-bottom:10px}
 #sheetBg{z-index:160}
@@ -422,7 +424,8 @@ function authScreen(mode){
  <label for="ap">Password</label><input class="f" id="ap" name="password" type="password" ${mode==='up'?'minlength="6" passwordrules="minlength: 12; allowed: lower, upper, digit, [-];" ':''}autocomplete="${mode==='in'?'current-password':'new-password'}" placeholder="${mode==='up'?'At least 6 characters':''}">
  <div class="err" id="ae"></div>
  <button class="btn red full" type="submit" style="margin-top:8px">${mode==='in'?'Sign in':'Create account'}</button></form>
- <button class="btn ghost full" id="aswap" style="margin-top:10px">${mode==='in'?'New here? Create an account':'Have an account? Sign in'}</button></div>`;
+ <button class="btn ghost full" id="aswap" style="margin-top:10px">${mode==='in'?'New here? Create an account':'Have an account? Sign in'}</button>${mode==='in'?'<button class="btn ghost full" id="afp" style="margin-top:10px">Forgot password?</button>':''}</div>`;
+ if($('#afp'))$('#afp').onclick=()=>{$('#afp').outerHTML=`<div class="fpw"><b>Forgot your password?</b><p>Open a ticket in our Discord and we’ll send you a link to pick a new one.</p><ol><li>Join the Discord if you’re not in it yet</li><li>Tap ✅ in verify-here</li><li>Press Open a ticket in open-a-ticket</li></ol><a class="btn red full" href="https://discord.gg/scripture" target="_blank" rel="noopener">Open the Discord</a><a class="btn ghost full" href="mailto:team@scriptureugc.com?subject=Forgot%20my%20Scripture%20password">Email us instead</a></div>`;$('.fpw').scrollIntoView({block:'nearest'})};
  $('#aswap').onclick=()=>authScreen(mode==='in'?'up':'in');
  $('#af').onsubmit=async e=>{e.preventDefault();const u=$('#au').value.trim().toLowerCase(),p=$('#ap').value,er=$('#ae');er.textContent='';
   if(!/^[a-z0-9_]{3,20}$/.test(u)){er.textContent='Username: 3–20 letters, numbers or _';return}
@@ -440,6 +443,31 @@ function authScreen(mode){
    }else{const {error}=await sb.auth.signInWithPassword({email,password:p});if(error)throw new Error('Wrong username or password.')}
   }catch(err){er.textContent=err.message||'Something went wrong.';b.disabled=false;b.textContent=mode==='in'?'Sign in':'Create account'}
  };
+}
+
+/* ---------- Forgot password: an admin makes a one-time link, the person picks a new password ---------- */
+async function pwFn(body){const {data:{session}}=await sb.auth.getSession();const r=await fetch(CFG.SUPABASE_URL+'/functions/v1/reset-password',{method:'POST',headers:{'Content-Type':'application/json',apikey:CFG.SUPABASE_KEY,Authorization:'Bearer '+(session?.access_token||'')},body:JSON.stringify(body)});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||'Something went wrong. Try again.');return j}
+function resetSheet(p){
+ openSheet(`<h2>Reset password</h2><div id="rs"><p class="sub">This makes a link for <b>${esc(nameOf(p))}</b> (@${esc(p.username)}) to pick a new password. It works once, for one hour.</p><p class="sub">Make sure it’s really them asking. Whoever opens the link gets into the account.</p><div class="err" id="re"></div><button class="btn red full" id="rgo" style="margin-top:8px">Make the link</button></div>`);
+ $('#rgo').onclick=async()=>{const b=$('#rgo');b.disabled=true;b.textContent='Making it…';
+  try{const {token}=await pwFn({action:'make',user_id:p.id}),url=location.origin+'/#reset='+token,box=$('#rs');if(!box)return;
+   box.innerHTML=`<p class="sub">Send this to @${esc(p.username)} in a private message. It stops working in one hour.</p><span class="rlink">${esc(url)}</span><button class="btn red full" id="rcp">Copy link</button>${navigator.share?'<button class="btn ghost full" id="rsh" style="margin-top:10px">Share…</button>':''}`;
+   $('#rcp').onclick=async()=>{try{await navigator.clipboard.writeText(url);toast('Copied ✓')}catch{toast('Hold the link to copy it')}};
+   if($('#rsh'))$('#rsh').onclick=()=>navigator.share({text:'Pick a new Scripture password. This link works once, for one hour: '+url}).catch(()=>{});
+  }catch(e){if($('#re')){$('#re').textContent=e.message;b.disabled=false;b.textContent='Make the link'}}}
+}
+const resetToken=(location.hash.match(/^#reset=([\w-]+)$/)||[])[1];
+async function resetScreen(){
+ history.replaceState(null,'','/?login'); // keep the link out of the address bar and history
+ const page=h=>{$('#app').innerHTML=`<div class="auth"><span class="logo">scripture</span>${h}</div>`},signIn=()=>{location.href='/?login'};
+ page('<p class="tag">Checking your link…</p>');
+ let u;try{u=(await pwFn({action:'check',token:resetToken})).username}catch(e){page(`<p class="tag">${esc(e.message)}</p><button class="btn full" id="rin">Go to sign in</button>`);$('#rin').onclick=signIn;return}
+ page(`<p class="tag">Pick a new password.</p><form id="rf" method="post" action="/"><label for="ru">Username</label><input class="f" id="ru" name="username" autocomplete="username" value="${esc(u)}" readonly><label for="rp">New password</label><input class="f" id="rp" name="password" type="password" minlength="6" maxlength="72" autocomplete="new-password" passwordrules="minlength: 12; allowed: lower, upper, digit, [-];" placeholder="At least 6 characters"><div class="err" id="re"></div><button class="btn red full" type="submit" style="margin-top:8px">Save password</button></form>`);
+ $('#rf').onsubmit=async e=>{e.preventDefault();const p=$('#rp').value,er=$('#re'),b=$('#rf button');er.textContent='';if(p.length<6){er.textContent='Password must be at least 6 characters.';return}
+  b.disabled=true;b.textContent='Saving…';
+  try{await pwFn({action:'use',token:resetToken,password:p});try{await sb.auth.signOut({scope:'local'})}catch{}
+   page(`<p class="tag">Your password is changed. Open Scripture and sign in as <b>@${esc(u)}</b> with the new one.</p><button class="btn red full" id="rin">Sign in here</button>`);$('#rin').onclick=signIn}
+  catch(x){er.textContent=x.message;b.disabled=false;b.textContent='Save password'}};
 }
 
 /* ---------- Shell ---------- */
@@ -596,7 +624,7 @@ function shell(){
  $('#main').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches('.tap'))e.target.click()});
 }
 function route(){const h=location.hash.slice(1);if(h.startsWith('u-')){const u=h.slice(2);if(pv.user!==u){pv.user=u;pv.acct='all';pv.see='';pv.pf=''}view='profile'}else view=(TABS.some(t=>t[0]===h)||h==='settings'||h==='onbedit')?h:'kalshi';render()}
-window.addEventListener('hashchange',()=>{if(me)route()});
+window.addEventListener('hashchange',()=>{if(location.hash.startsWith('#reset='))return location.reload();if(me)route()});
 // Smooth screen updates: skip redraws that change nothing (background syncs used to re-flash every cover),
 // slide in only when you actually switch screens, and fade covers in once they've loaded.
 let lastHTML='',lastScreen='';const seenImg=new Set();
@@ -656,6 +684,7 @@ async function onMainClick(e){
  if(a==='editname')return nameSheet();
  if(a==='invite')return copyInvite();
  if(a==='codes')return codesSheet();
+ if(a==='resetpw'){const p=prof(b.dataset.id);if(p)resetSheet(p);return}
  if(a==='kick'){const p=prof(b.dataset.id);if(!p)return;if(!b.dataset.armed){b.dataset.armed=1;b.textContent='Delete @'+p.username+'?';return}
   b.disabled=true;b.textContent='Removing…';try{await callFn('/remove-user',{id:p.id});toast('@'+p.username+' removed');await loadProfiles();render()}catch(e){toast(e.message);b.disabled=false;b.textContent='Remove'}return}
  if(a==='role'){const p=prof(b.dataset.id);if(!p)return;const nr=p.role==='admin'?'creator':'admin';if(!b.dataset.armed){b.dataset.armed=1;b.textContent=nr==='admin'?'Confirm admin':'Confirm remove';return}
@@ -979,7 +1008,7 @@ function renderCreators(){
  else h+=meCard+`
  <div class="hero" style="margin-top:14px"><div class="lbh"><span>Creator</span><span class="n">Views</span><span class="n">Used</span><span class="n">Added</span></div>${board.map((x,i)=>`<div class="lb click" data-a="openprof" data-u="${esc(x.p.username)}" role="button" tabindex="0"><span class="rk ${i<3?'top':''}">${i+1}</span>${avatar(x.p,34)}<span class="who" style="flex:1"><b>${esc(nameOf(x.p))}${x.p.id===me.id?' (you)':''}${x.p.role==='admin'?'<span class="badge">ADMIN</span>':''}</b><small>@${esc(x.p.username)}</small></span><span class="n num">${fmt(x.views)}</span><span class="n num">${x.use}</span><span class="n num">${x.add}</span></div>`).join('')}
  ${anyViews?'':'<div class="soon">Tap anyone to see their posts. Views fill in automatically once linked accounts start tracking.</div>'}</div>
- ${isAdmin()?`<h2>Manage creators (${shown().length})</h2><div class="hero">${shown().filter(p=>p.id!==me.id).map(p=>`<div class="lb">${avatar(p,34)}<span class="who" style="flex:1"><b>${esc(nameOf(p))}${p.role==='admin'?'<span class="badge">ADMIN</span>':''}</b><small>@${esc(p.username)} · joined ${new Date(p.created_at).toLocaleDateString('en-US',{month:'short',year:'numeric'})}${p.invited_with?` · via ${esc(p.invited_with)}`:' · no invite code'}</small></span><button class="btn ghost" data-a="role" data-id="${esc(p.id)}" style="height:36px;font-size:13px">${p.role==='admin'?'Remove admin':'Make admin'}</button><button class="btn ghost" data-a="kick" data-id="${esc(p.id)}" style="height:36px;font-size:13px;color:#ff6b81">Remove</button></div>`).join('')||'<div class="lbl" style="padding:8px 2px">No one else yet. Send them the invite link.</div>'}</div>`:''}`;
+ ${isAdmin()?`<h2>Manage creators (${shown().length})</h2><div class="hero">${shown().filter(p=>p.id!==me.id).map(p=>`<div class="lb mc">${avatar(p,34)}<span class="who" style="flex:1"><b>${esc(nameOf(p))}${p.role==='admin'?'<span class="badge">ADMIN</span>':''}</b><small>@${esc(p.username)} · joined ${new Date(p.created_at).toLocaleDateString('en-US',{month:'short',year:'numeric'})}${p.invited_with?` · via ${esc(p.invited_with)}`:' · no invite code'}</small></span><span class="mcb">${p.role==='admin'?'':`<button class="btn ghost" data-a="resetpw" data-id="${esc(p.id)}" style="height:36px;font-size:13px">Reset password</button>`}<button class="btn ghost" data-a="role" data-id="${esc(p.id)}" style="height:36px;font-size:13px">${p.role==='admin'?'Remove admin':'Make admin'}</button><button class="btn ghost" data-a="kick" data-id="${esc(p.id)}" style="height:36px;font-size:13px;color:#ff6b81">Remove</button></span></div>`).join('')||'<div class="lbl" style="padding:8px 2px">No one else yet. Send them the invite link.</div>'}</div>`:''}`;
  setMain(h);if(NEW_LOOK)tpWire();
 }
 function renderSettings(){
@@ -1404,7 +1433,7 @@ async function start(session){
 }
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&me&&ready){loadScripts();loadPnl();loadProfiles();loadUses();loadAccounts();loadPosts();syncMine()}});
 let started=null;
-sb.auth.onAuthStateChange((ev,session)=>{
+if(resetToken)resetScreen();else sb.auth.onAuthStateChange((ev,session)=>{
  if(session&&started!==session.user.id){started=session.user.id;setTimeout(()=>start(session),0)}
  if(!session){const was=started;started=null;me=null;ready=false;who='';if(chan){sb.removeChannel(chan);chan=null}sheetBusy=false;closeSheet(true);authScreen(was?'in':undefined)}
 });
