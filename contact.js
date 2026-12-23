@@ -1,5 +1,8 @@
 /* The team email, in one place. Change it here and every Contact button follows. */
 const TEAM_EMAIL='team@scriptureugc.com';
+/* The Discord invite. Paste the discord.gg link here and every Join the Discord button shows up. */
+const DISCORD='https://discord.gg/scripture';
+if(DISCORD)document.querySelectorAll('[data-discord]').forEach(a=>{a.href=DISCORD;a.target='_blank';a.rel='noopener';a.hidden=false});
 {
 const st=document.createElement('style');st.textContent=`.cbtn{background:none;border:0;padding:0;font:inherit;color:inherit;cursor:pointer;min-height:44px}.cbtn.u{text-decoration:underline;text-underline-offset:3px;font-weight:600;min-height:0}
 dialog.ct{margin:auto;width:min(420px,calc(100vw - 32px));border:0;border-radius:26px;padding:28px;background:#2e274e;color:#ebe6f5;font:17px/1.5 Inter,system-ui,sans-serif;box-shadow:0 40px 90px #0009}dialog.ct::backdrop{background:#120f20c0}dialog.ct[open]{animation:ct .45s cubic-bezier(.16,1,.3,1)}@keyframes ct{from{opacity:0;transform:translateY(26px)}}
