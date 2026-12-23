@@ -468,3 +468,13 @@ grant all on public.referral_links, public.referral_state to service_role;
 insert into public.referral_state (id, counter_channel, invite_channel) values (1, '1585360047242874920', '1556977755869151275') on conflict (id) do nothing;
 do $$ begin perform cron.unschedule('scripture-referrals'); exception when others then null; end $$;
 select cron.schedule('scripture-referrals', '*/5 * * * *', $job$ select net.http_post(url := 'https://djfpfukzxqnpvephoihj.supabase.co/functions/v1/referrals', body := '{}'::jsonb, timeout_milliseconds := 25000) $job$);
+
+-- Support tickets in Discord (supabase/functions/tickets). Full names are only readable by the function.
+create table if not exists public.ticket_state (id int primary key check (id = 1), guild text not null, opener_channel text not null, category text, bot_role text, owner text, public_key text, message_id text);
+create table if not exists public.tickets (id bigint generated always as identity primary key, user_id text not null, full_name text not null, channel_id text unique, status text not null default 'open' check (status in ('open','closed')), created_at timestamptz not null default now(), closed_at timestamptz);
+create unique index if not exists tickets_one_open on public.tickets (user_id) where status = 'open';
+alter table public.ticket_state enable row level security;
+alter table public.tickets enable row level security;
+revoke all on public.ticket_state, public.tickets from anon, authenticated;
+grant all on public.ticket_state, public.tickets to service_role;
+insert into public.ticket_state (id, guild, opener_channel) values (1, '1543834360640176178', '1585362919716298895') on conflict (id) do nothing;
