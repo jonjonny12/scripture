@@ -151,6 +151,7 @@ h2{font:800 17px Montserrat,sans-serif;margin:20px 0 10px}
 .day{aspect-ratio:1/1.15;border-radius:10px;border:1px solid var(--line);background:var(--card);padding:4px;display:flex;flex-direction:column;justify-content:space-between;cursor:pointer;text-align:left}
 .day.blank{visibility:hidden}.day .d{font-size:11px;color:var(--mute);font-weight:600}.day .a{font-size:11px;font-weight:700;letter-spacing:-.3px;white-space:nowrap;overflow:hidden}
 .day.today{border-color:#fff}.day.g .d{color:#fff}
+.fpw{margin-top:18px;padding:16px;border:1px solid var(--line);border-radius:16px;font-size:14px;line-height:1.5}.fpw p{margin:4px 0 8px;color:#a0a0aa}.fpw ol{margin:0 0 14px;padding-left:20px}.fpw .btn{display:flex;align-items:center;justify-content:center;text-decoration:none}.fpw .btn+.btn{margin-top:8px}
 .lb.mc{flex-wrap:wrap}.mcb{flex:1 0 100%;display:flex;gap:8px;padding-left:44px}.mcb .btn{flex:1 1 auto;padding:0 8px;white-space:nowrap}.rlink{display:block;padding:14px;border-radius:14px;border:1px solid var(--line);font-size:14px;line-height:1.45;overflow-wrap:anywhere;user-select:all;-webkit-user-select:all;margin:14px 0}
 .wk,.src,.lb{display:flex;align-items:center;gap:10px;padding:11px 2px;border-top:1px solid var(--line);font-size:14px}
 .toptabs{margin-bottom:10px}
@@ -424,7 +425,7 @@ function authScreen(mode){
  <div class="err" id="ae"></div>
  <button class="btn red full" type="submit" style="margin-top:8px">${mode==='in'?'Sign in':'Create account'}</button></form>
  <button class="btn ghost full" id="aswap" style="margin-top:10px">${mode==='in'?'New here? Create an account':'Have an account? Sign in'}</button>${mode==='in'?'<button class="btn ghost full" id="afp" style="margin-top:10px">Forgot password?</button>':''}</div>`;
- if($('#afp'))$('#afp').onclick=()=>{$('#ae').textContent='Open a ticket in our Discord (discord.gg/scripture) or message the person who invited you. We’ll send you a link to pick a new one.'};
+ if($('#afp'))$('#afp').onclick=()=>{$('#afp').outerHTML=`<div class="fpw"><b>Forgot your password?</b><p>Open a ticket in our Discord and we’ll send you a link to pick a new one.</p><ol><li>Join the Discord if you’re not in it yet</li><li>Tap ✅ in verify-here</li><li>Press Open a ticket in open-a-ticket</li></ol><a class="btn red full" href="https://discord.gg/scripture" target="_blank" rel="noopener">Open the Discord</a><a class="btn ghost full" href="mailto:team@scriptureugc.com?subject=Forgot%20my%20Scripture%20password">Email us instead</a></div>`;$('.fpw').scrollIntoView({block:'nearest'})};
  $('#aswap').onclick=()=>authScreen(mode==='in'?'up':'in');
  $('#af').onsubmit=async e=>{e.preventDefault();const u=$('#au').value.trim().toLowerCase(),p=$('#ap').value,er=$('#ae');er.textContent='';
   if(!/^[a-z0-9_]{3,20}$/.test(u)){er.textContent='Username: 3–20 letters, numbers or _';return}
