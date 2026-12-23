@@ -317,6 +317,14 @@ select.f{appearance:none;background-image:linear-gradient(45deg,transparent 50%,
 .tth:after{content:"";position:absolute;inset:40% 0 0;background:linear-gradient(#0a0a0d00,#0a0a0ddb 60%,#0a0a0d)}.tths{display:flex;gap:10px;overflow-x:auto;scrollbar-width:none;margin:18px -16px 0;padding:3px 16px}.tth{position:relative;flex:none;width:96px;height:152px;border:0;padding:0;border-radius:20px;overflow:hidden;background:linear-gradient(160deg,#2446d8,#152a86);color:#fff;cursor:pointer}.tth.on{box-shadow:0 0 0 3px #fff}.tth span{position:absolute;z-index:2;left:11px;right:11px;bottom:10px;display:flex;justify-content:space-between;align-items:baseline;font-size:13px;font-weight:700}.tth b{font:900 20px/1 Montserrat,sans-serif}
 .tpv{position:absolute;inset:0;z-index:35;background:#0a0a0d;display:flex;flex-direction:column;animation:tpup .35s cubic-bezier(.2,.9,.3,1)}@keyframes tpup{from{transform:translateY(100%)}}.tpv .vd{position:relative;flex:1;min-height:0;background:#000 center/contain no-repeat}.tpv iframe{position:absolute;inset:0;width:100%;height:100%;border:0}.tpv .no{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:30px;font-weight:600}
 .tpv .in{flex:none;padding:18px 20px calc(20px + var(--sb))}.tpv h2{font:900 27px/1.06 Montserrat,sans-serif;letter-spacing:-.045em;margin:0;overflow-wrap:anywhere}.tpv p{margin:8px 0 16px;color:#c3c3cd;font-size:15px}.tpv .bt{display:flex;gap:10px}.tpv .bt>*{height:56px;border:0;border-radius:99px;font-size:17px;font-weight:700;cursor:pointer;display:grid;place-items:center;text-decoration:none}.tpv .us{flex:1;background:#fff;color:#0a0a0d}.tpv .op{padding:0 20px;background:#26262f;color:#fff}
+.pr-h{margin:-14px -16px 0;background:#2446d8;padding:18px 16px 22px;color:#fff}.pr-t{display:flex;align-items:center;gap:13px}.pr-t>div{flex:1}.pr-t b{display:block;font:800 20px/1.15 Montserrat,sans-serif;letter-spacing:-.035em;overflow-wrap:anywhere}.pr-t small{display:block;margin-top:2px;font-size:14px;color:#dfe5ff}
+.pr-b{flex:none;width:46px;height:46px;border:0;border-radius:50%;background:#1833aa;color:#fff;display:grid;place-items:center;cursor:pointer}.pr-t .avbtn,.pr-t>.av{flex:none}.pr-t .cam{border-color:#2446d8}
+.pr-n{margin-top:24px;font:900 clamp(50px,17vw,68px)/.95 Montserrat,sans-serif;letter-spacing:-.065em}.pr-s{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:12px;font-size:16px;font-weight:600}.pr-f{flex:none;height:44px;border:0;border-radius:99px;background:#fff;color:#0a0a0d;font-weight:700;font-size:15px;padding:0 15px;display:flex;align-items:center;gap:8px;cursor:pointer}
+.pr-c{margin:0;font:900 30px/1 Montserrat,sans-serif;letter-spacing:-.05em}
+.pr-l{margin:22px -16px 0}.pr-lh{width:100%;border:0;background:none;color:#fff;padding:0 16px 10px;display:flex;align-items:center;justify-content:space-between;gap:12px;cursor:pointer;text-align:left}.pr-lh b{font:900 22px/1.1 Montserrat,sans-serif;letter-spacing:-.04em}.pr-lh span{display:flex;align-items:center;gap:6px;font-size:15px;font-weight:600;color:#b9b9c4}
+.pr-r{display:flex;gap:10px;overflow-x:auto;padding:0 16px;scrollbar-width:none;scroll-snap-type:x proximity;scroll-padding:16px}.pr-r::-webkit-scrollbar{display:none}.pr-r .pt{flex:none;width:126px;aspect-ratio:3/4;border-radius:18px;scroll-snap-align:start}.pr-r .pt .pv,.pr-g .pt .pv{left:10px;bottom:9px;font-size:15px}.pr-g{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px;margin:3px -16px 0}.pr-g .pt{aspect-ratio:3/4}
+.pr-x{display:flex;flex-wrap:wrap;gap:8px;margin-top:26px}.pr-x button{height:46px;border:0;border-radius:99px;background:#1c1c23;color:#fff;font-weight:700;font-size:15px;padding:0 17px;cursor:pointer}
+.pf-l{margin:18px 0 8px;font-size:15px;font-weight:600;color:#b9b9c4}.pf-s{display:flex;gap:4px;padding:4px;border-radius:16px;background:#0a0a0d;overflow-x:auto;scrollbar-width:none}.pf-s button{flex:1 0 auto;height:44px;border:0;border-radius:12px;background:none;color:#fff;font-weight:700;font-size:14.5px;padding:0 11px;cursor:pointer}.pf-s [aria-pressed=true]{background:#fff;color:#0a0a0d}
 @media (max-height:740px){.nb h1{font-size:36px}.nb h1.xl{font-size:44px}.nb-c{padding-top:18px}.nb-mid{padding:14px 0;min-height:296px}.nb-tk,.nb-pc{zoom:.8}.nb-ac{min-height:92px}}
 @media (prefers-reduced-motion:reduce){#onb.nb *,.tpv{animation:none!important;transition:none!important}}
 </style>
@@ -547,7 +555,7 @@ function shell(){
  $('#main').addEventListener('click',onMainClick);
  $('#main').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches('.tap'))e.target.click()});
 }
-function route(){const h=location.hash.slice(1);if(h.startsWith('u-')){const u=h.slice(2);if(pv.user!==u){pv.user=u;pv.acct='all'}view='profile'}else view=(TABS.some(t=>t[0]===h)||h==='settings'||h==='onbedit')?h:'kalshi';render()}
+function route(){const h=location.hash.slice(1);if(h.startsWith('u-')){const u=h.slice(2);if(pv.user!==u){pv.user=u;pv.acct='all';pv.see='';pv.pf=''}view='profile'}else view=(TABS.some(t=>t[0]===h)||h==='settings'||h==='onbedit')?h:'kalshi';render()}
 window.addEventListener('hashchange',()=>{if(me)route()});
 // Smooth screen updates: skip redraws that change nothing (background syncs used to re-flash every cover),
 // slide in only when you actually switch screens, and fade covers in once they've loaded.
@@ -637,6 +645,8 @@ async function onMainClick(e){
   if(sc){focusScript=sc.id;q='';location.hash=sc.cat;return}return toast('Not linked to a script yet')}
  if(a==='ncopen'){const x=scripts.find(y=>y.id===b.dataset.id);return x&&(view==='creators'?(focusScript=x.id,q='',location.hash=x.cat):scriptView(x))}
  if(a==='ncfind'){ncFind=!ncFind;if(!ncFind)q='';render();return $('#q')?.focus()}
+ if(a==='prsee'){pv.see=b.dataset.c;render();$('#main').scrollTop=0;return}
+ if(a==='prfilt')return prFilter();
  if(a==='tprev')return tpPreview(b.dataset.id);
  if(a==='tpgo')return tpTo(+b.dataset.i,true);
  if(a==='goscript'){const sc=scripts.find(x=>x.id===b.dataset.id);if(!sc)return;closeSheet();focusScript=sc.id;q='';location.hash=sc.cat;return}
@@ -954,6 +964,7 @@ const FN=CFG.SUPABASE_URL+'/functions/v1/social';
 const LIVE_PLAT={tiktok:true,instagram:true,facebook:true};
 async function callFn(path,body){const {data:{session}}=await sb.auth.getSession();const r=await fetch(FN+path,{method:'POST',headers:{'Content-Type':'application/json',apikey:CFG.SUPABASE_KEY,Authorization:'Bearer '+(session?.access_token||'')},body:JSON.stringify(body||{})});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||'Something went wrong');return j}
 async function connectPlatform(platform,btn){
+ if(TEST_COPY)return toast('Connecting is off in the test copy');
  if(!LIVE_PLAT[platform])return toast(PLAT[platform]+' connections are coming next');
  if(btn){btn.disabled=true}
  try{const {url}=await callFn('/start',{platform});location.href=url}
@@ -966,7 +977,34 @@ async function syncMine(force){if(!me||(!force&&Date.now()-lastSync<5*60e3))retu
  setTimeout(()=>toast(M[c]||'Done'),1200)})();
 
 /* ---------- Creator page ---------- */
-function renderProfile(){
+// New look: creator profile as one shelf of videos per category. App, account, time and order sit behind one button.
+const PRP={all:'All time','24h':'Last 24 hours','7d':'Last 7 days','30d':'Last 30 days'};
+const prTile=x=>`<button class="pt" data-a="post" data-id="${esc(x.id)}" aria-label="${esc((x.caption||'Post').slice(0,80))}, ${fmtN(vOf(x))} views${x.script_id?'':', no script yet'}">${/^https:\/\//.test(x.cover_url||'')?`<img src="${esc(x.cover_url)}" alt="" loading="lazy" referrerpolicy="no-referrer">`:`<span class="ph">${PLAT[x.platform]}</span>`}<span class="shade"></span>${x.script_id?'':'<span class="dot-un" title="No script yet"></span>'}<span class="pv num">${fmtN(vOf(x))}</span></button>`;
+const prPosts=u=>posts.filter(x=>x.creator_id===u.id&&(!pv.pf||x.platform===pv.pf)&&(pv.acct==='all'||x.account_id===pv.acct));
+const prSum=l=>l.some(x=>x.views!=null)?l.reduce((a,x)=>a+(vOf(x)||0),0):null;
+const prCount=n=>`${n} post${n===1?'':'s'}`;
+function prRender(u){const mine=u.id===me.id,accts=accounts.filter(a=>a.creator_id===u.id),all=prPosts(u);
+ const by=(a,b)=>pv.psort==='new'?new Date(b.posted_at||b.created_at)-new Date(a.posted_at||a.created_at):(vOf(b)||0)-(vOf(a)||0);
+ const back='<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>';
+ const lab=[pv.pf&&PLAT[pv.pf],pv.acct!=='all'&&'@'+(accts.find(a=>a.id===pv.acct)?.handle||''),PRP[per]].filter(Boolean).slice(-2).join(', ');
+ const filt=`<button class="pr-f" data-a="prfilt">${esc(lab)}<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M4 8h8M19 8h1M4 16h1M12 16h8"/><circle cx="15.500" cy="8" r="2.600"/><circle cx="8.500" cy="16" r="2.600"/></svg></button>`;
+ if(pv.see){const l=all.filter(x=>x.category===pv.see).sort(by);
+  return setMain(`<div class="pr-h"><div class="pr-t"><button class="pr-b" data-a="prsee" data-c="" aria-label="Back to ${esc(nameOf(u))}">${back}</button><div><h1 class="pr-c">${PCATS[pv.see]}</h1></div></div><div class="pr-s"><span class="num">${fmtN(prSum(l))} views, ${prCount(l.length)}</span>${filt}</div></div>${l.length?`<div class="pr-g">${l.map(prTile).join('')}</div>`:'<div class="empty"><b>Nothing here</b>Try a different app or time.</div>'}`)}
+ const need=mine?posts.filter(x=>x.creator_id===u.id&&x.category&&!x.script_id).length:0;
+ const sh=Object.keys(PCATS).map(k=>({k,l:all.filter(x=>x.category===k).sort(by)})).filter(x=>x.l.length).sort((a,b)=>(prSum(b.l)||0)-(prSum(a.l)||0)||b.l.length-a.l.length);
+ let h=`<div class="pr-h"><div class="pr-t"><button class="pr-b" data-a="back" aria-label="Back">${back}</button><div><b>${esc(nameOf(u))}${u.role==='admin'?'<span class="badge">ADMIN</span>':''}</b><small>@${esc(u.username)}</small></div>${mine?`<button class="avbtn" data-a="editname" aria-label="Change profile photo">${avatar(u,54)}<span class="cam">＋</span></button>`:avatar(u,54)}</div><div class="pr-n num">${fmtN(prSum(all))}</div><div class="pr-s"><span>views from ${prCount(all.length)}</span>${filt}</div></div>
+ ${need?`<button class="need" data-a="match" style="margin-top:16px"><span style="flex:1"><b>${need} post${need>1?'s':''}</b> need${need>1?'':'s'} a script. Tap to match.</span><span class="chev">›</span></button>`:''}`;
+ h+=sh.map(x=>`<section class="pr-l"><button class="pr-lh" data-a="prsee" data-c="${x.k}" aria-label="See all ${PCATS[x.k]}"><b>${PCATS[x.k]}</b><span class="num">${fmtN(prSum(x.l))} views<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></span></button><div class="pr-r">${x.l.slice(0,12).map(prTile).join('')}</div></section>`).join('');
+ if(!sh.length)h+=`<div class="empty"><b>${!ready?'Loading…':all.length||pv.pf||pv.acct!=='all'?'Nothing here':'No videos yet'}</b>${!ready?'':pv.pf||pv.acct!=='all'?'Try a different app or account.':mine?'Connect an account, then post with your hashtag. Your videos show up here by themselves.':'Their videos show up here once they connect an account and post with a hashtag.'}</div>`;
+ if(mine)h+=`<div class="pr-x">${Object.keys(PLAT).filter(k=>LIVE_PLAT[k]).map(k=>`<button data-a="connect" data-p="${k}">＋ ${PLAT[k]}</button>`).join('')}</div>`;
+ const keep={};if(lastScreen===view+'|'+pv.user)document.querySelectorAll('.pr-l').forEach(e=>keep[e.querySelector('.pr-lh').dataset.c]=e.querySelector('.pr-r').scrollLeft);
+ setMain(h);document.querySelectorAll('.pr-l').forEach(e=>{const v=keep[e.querySelector('.pr-lh').dataset.c];if(v)e.querySelector('.pr-r').scrollLeft=v})}
+function prFilter(){const u=profiles.find(p=>p.username===pv.user);if(!u)return;const ac=accounts.filter(a=>a.creator_id===u.id&&(!pv.pf||a.platform===pv.pf));
+ const seg=(t,k,o,cur)=>`<p class="pf-l">${t}</p><div class="pf-s" role="group" aria-label="${t}">${o.map(([v,l])=>`<button data-k="${k}" data-v="${esc(v)}" aria-pressed="${cur===v}">${esc(l)}</button>`).join('')}</div>`;
+ openSheet(`<h2 style="font-size:25px;letter-spacing:-.045em;margin:0">Show me</h2>${seg('Posted on','pf',[['','All'],...Object.entries(PLAT)],pv.pf||'')}${ac.length>1?seg('Account','acct',[['all','All'],...ac.map(a=>[a.id,'@'+a.handle])],pv.acct):''}${seg('Views from','per',[['all','All time'],['24h','24h'],['7d','7 days'],['30d','30 days']],per)}${seg('Order','psort',[['top','Most views'],['new','Newest']],pv.psort||'top')}<button class="btn red" id="pfOk" style="width:100%;height:54px;border-radius:99px;margin-top:22px;font-size:17px">Show ${prCount(prPosts(u).filter(x=>x.category&&(!pv.see||x.category===pv.see)).length)}</button>`);
+ $('#pfOk').onclick=()=>closeSheet();
+ sh.querySelectorAll('.pf-s button').forEach(b=>b.onclick=async()=>{const {k,v}=b.dataset;if(k==='per'){per=v;if(per!=='all')await loadGains()}else{pv[k]=v;if(k==='pf')pv.acct='all'}render();prFilter()})}
+function renderProfile(){if(NEW_LOOK){const u=profiles.find(p=>p.username===pv.user);if(u)return prRender(u)}
  const u=profiles.find(p=>p.username===pv.user);
  if(!u){$('#main').innerHTML=`<button class="btn ghost" data-a="back">‹ Back</button><div class="empty"><b>${ready?'Creator not found':'Loading…'}</b></div>`;return}
  const mine=u.id===me.id,canEdit=mine||isAdmin();
