@@ -477,7 +477,7 @@ function nbDraw(opt={}){
  const keep=moved?0:el.querySelector('.nb-c')?.scrollTop||0;
  el.className='nb'+(moved?'':' still');el.style.background=NBG[st];
  const user=nbName(s),L=s.lane==='lifestyle';let c='',cta='',off=false;
- if(st===0){const code=me.invited_with||'',by=profiles.find(p=>(p.username||'').toUpperCase().replace(/_/g,'-')===code);const nm=by?nameOf(by):nameOf(me);
+ if(st===0){const code=me.invited_with||'',by=codeOwner(code);const nm=by?nameOf(by):nameOf(me);
   c=`<div class="nb-wm">scripture.</div><div class="nb-mid"><div class="nb-tk"><small>${by?'Invited by':'Welcome'}</small><b style="font-size:${Math.max(24,Math.min(46,Math.floor(300/Math.max(nm.length,4))))}px">${esc(nm)}</b><u><svg width="42" height="42" viewBox="-17 -557 581 567" fill="#fff" role="img" aria-label="Scripture"><path transform="scale(1 -1)" d="M223 -10Q150 -10 84.5 4.5Q19 19 -17 40L61 194Q102 169 153.5 156.5Q205 144 251 144Q289 144 303.5 151.5Q318 159 318 170Q318 182 298.0 187.5Q278 193 246.5 197.0Q215 201 180.0 209.0Q145 217 113.5 232.5Q82 248 62.0 276.0Q42 304 42 350Q42 421 83.5 466.5Q125 512 195.0 534.5Q265 557 350 557Q410 557 465.5 546.5Q521 536 564 516L486 362Q443 387 400.5 395.0Q358 403 323 403Q284 403 269.0 394.5Q254 386 254 376Q254 364 274.0 358.0Q294 352 325.0 347.5Q356 343 391.5 335.5Q427 328 458.0 312.5Q489 297 509.0 269.0Q529 241 529 195Q529 127 487.5 81.0Q446 35 376.5 12.5Q307 -10 223 -10Z"/></svg></u><s></s><div><small>${code?'Your invite code':'Your account'}</small><b style="font-size:${(code||me.username).length>12?17:23}px">${esc(code||'@'+me.username)}</b></div></div></div>
   <h1 class="xl d2">You’re in.</h1><p class="p dk d3">Never posted before? Good. We’ll set up everything together, one step at a time.</p><button class="nb-in d4" data-n="intro"><svg width="15" height="15" viewBox="0 0 24 24" fill="#fff"><path d="M7 4v16l13-8z"/></svg>Watch the intro</button>`;cta='Let’s go'}
  if(st===1){const all=s.acc.every(Boolean);c=`<h1 class="d1">Make three new accounts</h1><p class="p d2">Keep them separate from your personal ones. Tap each one when it’s done.</p><div class="nb-acs d3">${[['TikTok','Sign up with a new email'],['Instagram','Switch it to a creator account'],['Facebook','Make a Page for your videos']].map((a,i)=>`<button class="nb-ac" data-n="acc" data-i="${i}" aria-pressed="${!!s.acc[i]}"><span><b>${a[0]}</b><small>${s.acc[i]?'Done':a[1]}</small></span><i class="nb-ck ${opt.pop===i&&s.acc[i]?'pop':''}">${NBC}</i></button>`).join('')}</div>`;cta=all?'My accounts are ready':'I’ll finish these later'}
@@ -1004,7 +1004,7 @@ function renderSettings(){
   ${isAdmin()?`<button class="srow" data-a="onbedit">${ic('<path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13 7l4 4"/>')}<span class="tx">Edit onboarding<small>Admin · change the steps new creators see</small></span><span class="chev">›</span></button>`:''}
  </div>
  <p class="stitle">Invite</p><div class="set">
-  <button class="srow" data-a="invite">${ic('<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>')}<span class="tx">Copy my invite link<small>${(()=>{const mc=(me.username||'').toUpperCase().replace(/_/g,'-'),j=profiles.filter(p=>p.invited_with===mc);return `Your code ${esc(mc)} · ${j.length} joined${j.length?': '+j.slice(0,3).map(p=>'@'+esc(p.username)).join(', ')+(j.length>3?'…':''):''}`})()}</small></span><span class="chev">›</span></button>
+  <button class="srow" data-a="invite">${ic('<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>')}<span class="tx">Copy my invite link<small>${(()=>{const mc=myCode(me),j=profiles.filter(p=>codeOwner(p.invited_with)?.id===me.id);return `Your code ${esc(mc)} · ${j.length} joined${j.length?': '+j.slice(0,3).map(p=>'@'+esc(p.username)).join(', ')+(j.length>3?'…':''):''}`})()}</small></span><span class="chev">›</span></button>
   ${isAdmin()?`<button class="srow" data-a="codes">${ic('<rect x="3" y="6" width="18" height="12" rx="2"/><path d="M7 10h4M7 14h7"/>')}<span class="tx">Invite codes<small>Admin · every code, who joined with it, turn codes off</small></span><span class="chev">›</span></button>`:''}
  </div>`;
  if(!standalone)h+=`<p class="stitle">App</p><div class="set"><button class="srow" data-a="${deferredInstall?'install':'howinstall'}">${ic('<rect x="6" y="2" width="12" height="20" rx="3"/><path d="M11 18h2"/>')}<span class="tx">Add to home screen<small>${deferredInstall?'Install Scripture like an app':ios?'Share ⬆︎ then “Add to Home Screen”':'Browser menu ⋮ then “Add to Home screen”'}</small></span><span class="chev">›</span></button></div>`;
@@ -1370,7 +1370,11 @@ function closeViewer(){for(const [k,st] of dl)if(!st.want)dl.delete(k);const V=$
 $('#vx').onclick=closeViewer;
 
 /* ---------- Data ---------- */
-async function loadProfiles(){const {data}=await sb.from('profiles').select('*').order('created_at');if(data){profiles=data;me=profiles.find(p=>p.id===me?.id)||me}render()}
+// Each person's own invite code. It starts as their username but can be changed, so always look up who owns a code.
+let codes=[];
+const myCode=p=>codes.find(c=>c.created_by===p.id&&c.note==='personal')?.code||(p.username||'').toUpperCase().replace(/_/g,'-');
+const codeOwner=code=>{if(!code)return;const c=codes.find(x=>x.code===code);return c?profiles.find(p=>p.id===c.created_by):profiles.find(p=>(p.username||'').toUpperCase().replace(/_/g,'-')===code)};
+async function loadProfiles(){const [{data},{data:cd}]=await Promise.all([sb.from('profiles').select('*').order('created_at'),sb.from('invite_codes').select('code,created_by,note')]);if(cd)codes=cd;if(data){profiles=data;me=profiles.find(p=>p.id===me?.id)||me}render()}
 // A still frame from each material video (used to match political videos by picture).
 function frameOf(src){return new Promise((res,rej)=>{const v=document.createElement('video');v.muted=true;v.playsInline=true;v.preload='auto';v.crossOrigin='anonymous';
  const t=setTimeout(()=>{v.src='';rej(new Error('timeout'))},20000);
