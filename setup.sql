@@ -478,3 +478,15 @@ alter table public.tickets enable row level security;
 revoke all on public.ticket_state, public.tickets from anon, authenticated;
 grant all on public.ticket_state, public.tickets to service_role;
 insert into public.ticket_state (id, guild, opener_channel) values (1, '1543834360640176178', '1585362919716298895') on conflict (id) do nothing;
+
+-- First TikTok someone connects sets their display name, and their picture if they have none (supabase/functions/tiktok-profile)
+create or replace function public.tiktok_profile_on_connect() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  perform net.http_post(url := 'https://djfpfukzxqnpvephoihj.supabase.co/functions/v1/tiktok-profile', body := jsonb_build_object('account_id', new.id), timeout_milliseconds := 25000);
+  return null;
+exception when others then return null; -- never get in the way of connecting
+end $$;
+revoke all on function public.tiktok_profile_on_connect() from public, anon, authenticated;
+drop trigger if exists tiktok_profile_on_connect on public.social_accounts;
+create trigger tiktok_profile_on_connect after insert on public.social_accounts for each row when (new.platform = 'tiktok' and new.external_id is not null) execute function public.tiktok_profile_on_connect();

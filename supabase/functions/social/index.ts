@@ -109,46 +109,6 @@ async function ttAccessToken(accountId: string): Promise<string> {
   return j.access_token;
 }
 
-// When someone connects TikTok, tidy up their Scripture profile: their first TikTok sets the display name (they can
-// change it back in the app) and its picture is used if they have none. The username is never touched: it's their sign-in and invite code.
-const TT_PROFILE_SKIP = ["jonnypunan1"]; // the owner's testing account
-const AVATAR_TYPES: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" }; // what the avatars bucket takes
-const AVATAR_MAX = 5 * 1024 ** 2;
-const cleanName = (s: unknown) => Array.from(String(s ?? "").replace(/[\u200B\u200E\u200F\u202A-\u202E\u2060-\u2069\uFEFF]/g, "").replace(/[\s\p{Cc}]+/gu, " ").trim()).slice(0, 40).join("").trim();
-
-// TikTok picture links expire, so keep our own copy in the avatars bucket.
-async function copyAvatar(userId: string, src: string) {
-  if (!/^https:\/\//.test(src)) return null;
-  const r = await fetch(src, { headers: { Accept: "image/jpeg,image/png,image/webp" }, signal: AbortSignal.timeout(8000) });
-  const type = (r.headers.get("content-type") ?? "").split(";")[0].trim().toLowerCase(), ext = AVATAR_TYPES[type];
-  if (!r.ok || !r.body || !ext || Number(r.headers.get("content-length") ?? 0) > AVATAR_MAX) { await r.body?.cancel(); return null; }
-  const parts: BlobPart[] = [];
-  let size = 0;
-  for await (const c of r.body) { size += c.length; if (size > AVATAR_MAX) return null; parts.push(c as BlobPart); }
-  if (!size) return null;
-  const path = `${userId}/tiktok-${Date.now()}.${ext}`;
-  const up = await admin.storage.from("avatars").upload(path, new Blob(parts, { type }), { contentType: type, cacheControl: "31536000", upsert: false });
-  return up.error ? null : { path, url: admin.storage.from("avatars").getPublicUrl(path).data.publicUrl };
-}
-
-async function profileFromTikTok(acct: { id: string; creator_id: string }, info: any, reconnect: boolean) {
-  const { data: p } = await admin.from("profiles").select("id,username,display_name,avatar_url,role,hidden").eq("id", acct.creator_id).single();
-  if (!p || p.hidden || p.role === "admin" || TT_PROFILE_SKIP.includes(p.username)) return;
-  const name = cleanName(info.display_name);
-  if (name && !reconnect) {
-    const { count } = await admin.from("social_accounts").select("id", { count: "exact", head: true })
-      .eq("creator_id", p.id).eq("platform", "tiktok").not("external_id", "is", null).neq("id", acct.id);
-    if (count === 0) await admin.from("profiles").update({ display_name: name }).eq("id", p.id);
-  }
-  const src = info.avatar_large_url || info.avatar_url;
-  if (p.avatar_url || !src) return;
-  const pic = await copyAvatar(p.id, src);
-  if (!pic) return;
-  // Only if there's still no picture, in case they added one while this was copying
-  const { data: set } = await admin.from("profiles").update({ avatar_url: pic.url }).eq("id", p.id).is("avatar_url", null).select("id");
-  if (!set?.length) await admin.storage.from("avatars").remove([pic.path]);
-}
-
 async function syncTikTok(acct: { id: string; creator_id: string }, pages = 3) {
   const token = await ttAccessToken(acct.id);
   const ov = await overridesFor(acct.creator_id);
@@ -531,17 +491,17 @@ Deno.serve(async (req) => {
       await admin.from("oauth_states").delete().eq("state", state);
       if (!st || Date.now() - new Date(st.created_at).getTime() > 20 * 60_000) return back("expired");
       const tok = await ttToken({ grant_type: "authorization_code", code, redirect_uri: TT_REDIRECT });
-      const ui = await fetch("https://open.tiktokapis.com/v2/user/info/?fields=open_id,avatar_url,avatar_large_url,display_name", {
+      const ui = await fetch("https://open.tiktokapis.com/v2/user/info/?fields=open_id,avatar_url,display_name", {
         headers: { Authorization: `Bearer ${tok.access_token}` },
-      }).then((r) => r.json()).catch(() => null); // no name or picture is fine, the account still connects
-      const info = ui?.data?.user ?? {};
+      }).then((r) => r.json());
+      const info = ui.data?.user ?? {};
       const openId = String(info.open_id || tok.open_id);
-      const { data: existing } = await admin.from("social_accounts").select("id,creator_id,handle,display_name,avatar_url").eq("platform", "tiktok").eq("external_id", openId).maybeSingle();
+      const { data: existing } = await admin.from("social_accounts").select("id,creator_id").eq("platform", "tiktok").eq("external_id", openId).maybeSingle();
       if (existing && existing.creator_id !== st.creator_id) return back("taken");
       const { data: acct, error } = await admin.from("social_accounts").upsert({
         creator_id: st.creator_id, platform: "tiktok", external_id: openId,
-        handle: (info.display_name || existing?.handle || "tiktok").slice(0, 60), display_name: info.display_name ?? existing?.display_name ?? null,
-        avatar_url: info.avatar_url ?? existing?.avatar_url ?? null, status: "connected", last_error: null,
+        handle: (info.display_name || "tiktok").slice(0, 60), display_name: info.display_name ?? null,
+        avatar_url: info.avatar_url ?? null, status: "connected", last_error: null,
       }, { onConflict: "platform,external_id" }).select("id,creator_id").single();
       if (error || !acct) throw new Error(error?.message || "Couldn't save account");
       await admin.from("social_tokens").upsert({
@@ -550,7 +510,6 @@ Deno.serve(async (req) => {
         refresh_expires_at: tok.refresh_expires_in ? new Date(Date.now() + tok.refresh_expires_in * 1000).toISOString() : null,
         scope: tok.scope ?? null, updated_at: new Date().toISOString(),
       });
-      try { await profileFromTikTok(acct, info, !!existing); } catch (e) { console.error("profile from TikTok", e); }
       try { await syncTikTok(acct, 5); } catch (_) { /* first sync can retry later */ }
       return back("tiktok");
     }
