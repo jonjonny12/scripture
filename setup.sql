@@ -457,3 +457,12 @@ where key='onboarding' and jsonb_typeof(value->'steps')='array';
 
 -- Hidden accounts (profiles.hidden) are only visible to admins and to the account itself
 alter policy "profiles read" on public.profiles using (not coalesce(hidden,false) or id = auth.uid() or public.is_admin());
+
+-- Referral counter in Discord (supabase/functions/referrals): each creator's own Discord invite link, and the one message it keeps updated
+create table if not exists public.referral_links (profile_id uuid primary key references public.profiles(id) on delete cascade, code text not null unique, uses int not null default 0, created_at timestamptz not null default now());
+create table if not exists public.referral_state (id int primary key check (id = 1), counter_channel text not null, invite_channel text not null, message_id text, last_text text, last_run timestamptz);
+alter table public.referral_links enable row level security;
+alter table public.referral_state enable row level security;
+revoke all on public.referral_links, public.referral_state from anon, authenticated;
+grant all on public.referral_links, public.referral_state to service_role;
+insert into public.referral_state (id, counter_channel, invite_channel) values (1, '1585360047242874920', '1556977755869151275') on conflict (id) do nothing;
