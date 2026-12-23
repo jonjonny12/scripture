@@ -454,3 +454,6 @@ update public.app_config set value = jsonb_set(value, '{steps}', (
     else st end order by n)
   from jsonb_array_elements(value->'steps') with ordinality as t(st,n)))
 where key='onboarding' and jsonb_typeof(value->'steps')='array';
+
+-- Hidden accounts (profiles.hidden) are only visible to admins and to the account itself
+alter policy "profiles read" on public.profiles using (not coalesce(hidden,false) or id = auth.uid() or public.is_admin());
