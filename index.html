@@ -329,6 +329,10 @@ select.f{appearance:none;background-image:linear-gradient(45deg,transparent 50%,
 .pj-c{margin:18px 0 0;height:400px;border-radius:22px;background:#141419;overflow:hidden;display:grid;place-items:center;color:#b9b9c4;font-size:15px;text-align:center}.pj-c iframe{width:100%;height:100%;border:0;display:block}
 .pj-s{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:18px 0}.pj-s b{display:block;font:800 19px/1.1 Montserrat,sans-serif;letter-spacing:-.035em}.pj-s span{display:block;margin-top:5px;font-size:14px;color:#b9b9c4}
 .pj-b{display:flex;gap:8px}.pj-b>*{height:50px;border:0;border-radius:99px;font:700 15px Inter,sans-serif;cursor:pointer;display:grid;place-items:center;text-decoration:none;padding:0 18px;background:#1c1c23;color:#fff}.pj-b .m{flex:1;background:#fff;color:#0a0a0d}.pj-n{margin:14px 76px 0 0;font-size:13px;color:#a3a3b0}.pj-a{margin-top:28px;width:100%;height:50px;border:0;border-radius:99px;background:#1c1c23;color:#fff;font-weight:700;font-size:15px;cursor:pointer}
+.svh{display:flex;align-items:center;gap:10px;margin-bottom:10px;font-size:14px;color:#a3a3b0}.svs-a{display:inline-flex}.svs-a .av{width:30px!important;height:30px!important;box-shadow:0 0 0 2.5px var(--card)}.svs-a .av+.av{margin-left:-9px}
+.svs1{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:12px 0 20px;font-size:15px;font-weight:600;color:#d6d6de}.svs1>*{display:inline-flex;align-items:center;gap:7px;height:38px;padding:0 14px;border-radius:99px;background:#24242d;font-style:normal}.svs1 i{background:#12351f;color:#4be08a;font-weight:700}.svs1 .svs-u{padding-left:5px}.svs1 .svs-a .av{width:28px!important;height:28px!important;box-shadow:0 0 0 2.5px #24242d}
+.svs2{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;margin:16px 0 20px;padding:15px 0;border-block:1px solid #2a2a34}.svs2>div+div{border-left:1px solid #2a2a34;padding-left:18px}.svs2 b{display:block;font:900 25px/1 Montserrat,sans-serif;letter-spacing:-.045em}.svs2 .gr{color:#4be08a}.svs2 span{display:block;margin-top:6px;font-size:14.5px;color:#b9b9c4}
+.svs3{display:flex;align-items:center;gap:11px;margin:14px 0 20px;font-size:15px;color:#c9c9d3}.svs3>span:not(.svs-a){flex:1}.svs3 b{color:#fff}.svs3 .svs-a .av{width:34px!important;height:34px!important}.svs3 i{flex:none;display:inline-flex;align-items:center;gap:7px;font:900 21px/1 Montserrat,sans-serif;font-style:normal;letter-spacing:-.04em;color:#4be08a}
 .sv-body.say{color:#fff;font-size:21px;line-height:1.45;font-weight:700;letter-spacing:-.012em;margin:10px 0 14px;overflow-wrap:anywhere}.sv-body.say em{font-style:normal;font-weight:700;color:#ff5c7c}
 @media (max-height:740px){.nb h1{font-size:36px}.nb h1.xl{font-size:44px}.nb-c{padding-top:18px}.nb-mid{padding:14px 0;min-height:296px}.nb-tk,.nb-pc{zoom:.8}.nb-ac{min-height:92px}}
 @media (prefers-reduced-motion:reduce){#onb.nb *,.tpv{animation:none!important;transition:none!important}}
@@ -700,15 +704,22 @@ async function onMainClick(e){
 }
 
 /* ---------- Script view ---------- */
-// The words to say are the loudest thing on the page. *REACT TO VIDEO* style notes show in red so nobody reads them out loud.
-const svText=b=>esc(b||'').replace(/^[ \t]*\*+([^*\n]+)\*+[ \t]*$/gm,'<em>$1</em>');
+// The words to say are the loudest thing on the page. Anything between *stars* is a direction, so it shows in red.
+const svText=b=>esc(b||'').replace(/\*+([^*\n]+)\*+/g,(m,t)=>t.trim()?`<em>${t.trim()}</em>`:m);
+const SVI={play:'<svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4v16l13-8z"/></svg>'};
+// Views, videos and who has used the script. (Layout 1, 2 or 3.)
+const SV_STATS=3;
+function svStats(s,st){const us=[...usersOf(s)].map(id=>profiles.find(p=>p.id===id)).filter(Boolean),n=us.length,v=fmtN(st.v),vd=`${st.n} video${st.n===1?'':'s'}`,av=k=>`<span class="svs-a">${us.slice(0,k).map(p=>avatar(p,30)).join('')}</span>`;
+ if(SV_STATS===2)return `<div class="svs2">${st.n?`<div><b class="num gr">${v}</b><span>views</span></div><div><b class="num">${st.n}</b><span>video${st.n===1?'':'s'}</span></div>`:'<div><b>New</b><span>no videos yet</span></div>'}<div><b class="num">${n}</b><span>used it</span></div></div>`;
+ if(SV_STATS===3)return `<div class="svs3">${av(4)}<span>${n===1?`<b>@${esc(us[0].username)}</b> used this`:n?`<b>${n} creators</b> used this`:'Nobody has used this yet'}</span>${st.n?`<i class="num">${SVI.play}${v}</i>`:''}</div>`;
+ return `<div class="svs1">${st.n?`<i class="num">${SVI.play}${v} views</i><span class="num">${vd}</span>`:'<span>No videos yet</span>'}${n?`<span class="svs-u">${av(3)}Used by ${n}</span>`:''}</div>`}
 function scriptView(s){
  const at=Array.isArray(s.media)?s.media:[];const st=scriptStats(s.id);
  const ps=posts.filter(x=>x.script_id===s.id).sort((a,b)=>(allV(b)||0)-(allV(a)||0));
  const usedN=usersOf(s).size;
  const draw=()=>{const mine=uses.some(u=>u.script_id===s.id&&u.creator_id===me.id);
- openSheet(`<span class="chip" style="display:inline-block;margin-bottom:8px">${CATS[s.cat]||''}</span><h2 style="font-size:24px;line-height:1.15">${esc(s.title||'Untitled')}</h2>
- <div class="sv-stats">${st.n?`<span><b class="num" style="color:var(--grn)">${fmtN(st.v)}</b> views${per==='all'?'':' ('+PER[per]+')'}</span><span><b class="num">${st.n}</b> video${st.n>1?'s':''}</span><span><b class="num">${fmtN(Math.round(st.v/st.n))}</b> avg</span>`:''}${usedN?`<span>Used by <b>${usedN}</b></span>`:''}<span>${ago(s.created_at)}</span></div>
+ openSheet(`<div class="svh"><span class="chip">${CATS[s.cat]||''}</span><span>${ago(s.created_at)}</span></div><h2 style="font-size:24px;line-height:1.15">${esc(s.title||'Untitled')}</h2>
+ ${svStats(s,st)}
  <div class="sv-body${NEW_LOOK?' say':''}">${NEW_LOOK?svText(s.body):esc(s.body||'')}</div>
  ${at.length?`<div class="strip" id="svm">${at.map((a,i)=>`<button class="th" data-i="${i}" aria-label="Open attachment ${i+1}">${a.kind==='video'?`<video src="${esc(a.url)}#t=0.1" muted playsinline preload="metadata"></video><span class="b">▶ VIDEO</span>`:`<img src="${esc(a.url)}" alt="" loading="lazy">`}</button>`).join('')}</div>`:''}
  <div class="row" style="position:sticky;bottom:calc(-18px - var(--sb));background:var(--card);padding:12px 0 4px;margin-top:14px"><button class="btn red" id="svc" style="flex:1">Copy script</button>${s.created_by===me.id?'':`<button class="btn ${mine?'used':''}" id="svu">${mine?'✓ Used':'Mark used'}</button>`}${canEditScript(s)?'<button class="btn ghost" id="sve">Edit</button>'+(NEW_LOOK?'<button class="btn ghost" id="svd">Delete</button>':''):''}</div>
@@ -743,7 +754,7 @@ function scriptSheet(s){
  <span class="lab">Photos and videos</span><label class="pick"><input type="file" id="mfile" multiple accept="image/*,video/*"><span>＋ Add photos or videos</span></label>
  <div class="strip" id="att"></div><p class="hint">Uploaded as the original file, full quality. Long videos are fine.</p>
  <label for="st">Title</label><input class="f" id="st" maxlength="120" placeholder="e.g. Election night odds hook" value="${esc(s?.title||'')}">
- <div style="display:flex;align-items:flex-end;justify-content:space-between;gap:8px"><label for="sbx">Script</label><button type="button" class="btn sm" id="trb" style="margin-bottom:6px"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>Transcribe a video</button></div><input type="file" id="trf" accept="video/*,audio/*" hidden><p class="hint" id="trs" hidden></p><div class="trl" id="trl" hidden></div><textarea class="f" id="sbx" placeholder="Paste or type the script…">${esc(s?.body||'')}</textarea>
+ <div style="display:flex;align-items:flex-end;justify-content:space-between;gap:8px"><label for="sbx">Script</label><button type="button" class="btn sm" id="trb" style="margin-bottom:6px"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>Transcribe a video</button></div><input type="file" id="trf" accept="video/*,audio/*" hidden><p class="hint" id="trs" hidden></p><div class="trl" id="trl" hidden></div><textarea class="f" id="sbx" placeholder="Paste or type the script…">${esc(s?.body||'')}</textarea><p class="hint">Put *stars* around anything they should do, not say, like *REACT TO VIDEO*. It shows in <b style="color:#ff5c7c">red</b>.</p>
  <div class="err" id="se"></div>
  <div class="row"><button class="btn red" type="submit" style="flex:1">${s?'Save changes':'Add script'}</button><button class="btn" type="button" id="sc">Cancel</button></div></form>`);
  const drawAtt=()=>{$('#att').innerHTML=[...keep.map((a,i)=>({k:'keep',i,kind:a.kind,u:a.url})),...add.map((a,i)=>({k:'add',i,kind:a.kind,u:a.url}))].map(x=>`<div class="th" style="cursor:default">${x.kind==='video'?`<video src="${esc(x.u)}#t=0.1" muted playsinline preload="metadata"></video><span class="b">▶</span>`:`<img src="${esc(x.u)}" alt="">`}<button type="button" class="rm" data-k="${x.k}" data-i="${x.i}" aria-label="Remove">✕</button></div>`).join('')};
