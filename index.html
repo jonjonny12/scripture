@@ -408,7 +408,7 @@ const allV=x=>x.views==null?null:Number(x.views); // scripts always rank by all-
 const scriptStats=id=>{const ps=posts.filter(x=>x.script_id===id);return {n:ps.length,v:ps.reduce((s,x)=>s+(allV(x)||0),0)}};
 const userViews=id=>posts.filter(x=>x.creator_id===id).reduce((s,x)=>s+(vOf(x)||0),0);
 const prof=id=>profiles.find(p=>p.id===id);
-const shown=()=>profiles.filter(p=>!p.hidden||p.id===me?.id);
+const shown=()=>profiles.filter(p=>!p.hidden||p.id===me?.id||isAdmin()); // the database only sends hidden accounts to admins
 const nameOf=p=>p?.display_name||p?.username||'Someone';
 const avatar=(p,size=32)=>/^https:\/\//.test(p?.avatar_url||'')?`<img class="av" src="${esc(p.avatar_url)}" alt="" style="width:${size}px;height:${size}px">`:`<span class="av" style="width:${size}px;height:${size}px;font-size:${Math.round(size*.44)}px;background:${AVC[hash(p?.id||'x')%AVC.length]}">${esc((nameOf(p)[0]||'?').toUpperCase())}</span>`;
 
