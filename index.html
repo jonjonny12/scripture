@@ -11,6 +11,9 @@
 <title>Scripture</title>
 <script>/* New visitors in a browser see the website first. Signed in, invite links, Log in, TikTok/Instagram returns and the home-screen app all stay here. */
 try{if(!location.hash&&!/[?&](invite|login|connect)\b/.test(location.search)&&navigator.standalone!==true&&!matchMedia('(display-mode: standalone)').matches&&!sessionStorage.invite&&!Object.keys(localStorage).some(k=>/^sb-.*-auth-token/.test(k)))location.replace('/welcome.html')}catch(e){}</script>
+<script>/* iPhone home-screen app: after a login page or the keyboard closes, iOS can keep reporting a shorter screen and leave a black gap. Use the real screen height there. */
+(()=>{const d=document.documentElement,fit=()=>{const on=navigator.standalone===true&&screen.width<500&&matchMedia('(orientation:portrait)').matches;on?d.style.setProperty('--full',screen.height+'px'):d.style.removeProperty('--full');if(on&&(scrollY||d.scrollTop)&&!/^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName||''))scrollTo(0,0)};
+fit();for(const e of ['resize','orientationchange','pageshow','focus'])addEventListener(e,fit);document.addEventListener('visibilitychange',fit);document.addEventListener('focusout',()=>setTimeout(fit,250))})()</script>
 <link rel="manifest" href="/manifest.json">
 <link rel="icon" href="/icons/icon-192.png">
 <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
@@ -24,7 +27,7 @@ body{background:#050507;color:var(--ink);font:16px/1.5 Inter,system-ui,sans-seri
 button,input,textarea,select{font:inherit;color:inherit}
 .num{font-variant-numeric:tabular-nums}
 .stage{height:100%;display:grid;place-items:center}
-.phone{position:relative;width:100%;max-width:440px;height:100dvh;background:var(--bg);display:flex;flex-direction:column;overflow:hidden}
+.phone{position:relative;width:100%;max-width:440px;height:var(--full,100dvh);background:var(--bg);display:flex;flex-direction:column;overflow:hidden}
 @media (min-width:700px) and (min-height:760px){.stage{padding:28px}.phone{height:min(880px,calc(100dvh - 56px));border-radius:36px;border:1px solid #222;box-shadow:0 40px 80px #0009}}
 .hdr{padding:calc(14px + var(--st)) 18px 12px;display:flex;align-items:center;gap:10px;border-bottom:1px solid #ffffff0a}
 .logo{font:600 21px/1 Unbounded,sans-serif;letter-spacing:-.9px}
@@ -307,7 +310,7 @@ select.f{appearance:none;background-image:linear-gradient(45deg,transparent 50%,
 @keyframes nbrise{from{transform:translateY(34px);opacity:0}}@keyframes nbdrop{from{transform:translateY(-560px) rotate(-26deg)}60%{transform:translateY(18px) rotate(-3deg)}}@keyframes nbstamp{from{transform:scale(2.6) rotate(-30deg);opacity:0}}@keyframes nbpop{from{transform:scale(0)}70%{transform:scale(1.18)}}@keyframes nbroll{from{transform:translateY(80px);opacity:0}70%{transform:translateY(-8px)}}@keyframes nbl{from{transform:translateX(-100%)}}@keyframes nbr{from{transform:translateX(100%)}}
 .tph{display:flex;align-items:center;justify-content:space-between;margin:2px 0 14px}.tph h1{font-size:34px;letter-spacing:-.05em;margin:0}.tph>div{display:flex}.tph button{height:44px;padding:0 13px;border:0;border-radius:99px;background:none;color:#b9b9c4;font-weight:700;font-size:15px;cursor:pointer}.tph [aria-pressed=true]{background:#fff;color:#0a0a0d}
 .tpf{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:0 -16px 16px;padding:0 16px}.tpf::-webkit-scrollbar,.tcar::-webkit-scrollbar,.tths::-webkit-scrollbar{display:none}.tpf button{flex:none;height:40px;padding:0 14px;border:0;border-radius:99px;background:#1a1a21;color:#c3c3cd;font-weight:700;font-size:14px;cursor:pointer}.tpf [aria-pressed=true]{background:var(--red);color:#fff}.tpf select{flex:none;height:40px;border:0;border-radius:99px;background:#fff;color:#0a0a0d;font-weight:700;font-size:14px;padding:0 12px;color-scheme:light}
-.phone{--ph:100dvh}@media (min-width:700px) and (min-height:760px){.phone{--ph:min(880px,calc(100dvh - 56px))}}
+.phone{--ph:var(--full,100dvh)}@media (min-width:700px) and (min-height:760px){.phone{--ph:min(880px,calc(100dvh - 56px))}}
 .tcar{--ch:clamp(290px,calc(var(--ph) - 412px),500px);--cw:calc(var(--ch)*9/16);display:flex;gap:16px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;margin:0 -16px;padding:0 calc(50% + 16px - var(--cw)/2)}.tcar.cat{--ch:clamp(300px,calc(var(--ph) - 318px),500px)}
 .tcd{position:relative;flex:none;width:var(--cw);scroll-snap-align:center;opacity:.4;transition:opacity .25s}.tcd.on{opacity:1}
 .tcd .cv{position:relative;display:block;width:100%;height:var(--ch);border:0;padding:0;border-radius:28px;overflow:hidden;background:#1a1a21;color:#fff;cursor:pointer;text-align:left}.tcd .cv:focus-visible,.tth:focus-visible{outline:3px solid #fff}
@@ -367,7 +370,7 @@ const PAL=['#22c55e','#f5a524','#7c8cff','#e879f9','#38bdf8','#fb7185','#a3e635'
 const AVC=['#fe2c55','#7c3aed','#0ea5e9','#f59e0b','#10b981','#ec4899','#6366f1','#14b8a6'];
 const MON=['January','February','March','April','May','June','July','August','September','October','November','December'];
 const MAXB=50*1024*1024,MAXR2=4*1024**3;
-// Big files (over 50 MB) go straight from the phone to Cloudflare R2 with a one-time upload link from the function.
+// Videos, and anything over 50 MB, go straight from the phone to Cloudflare R2 with a one-time upload link from the function.
 function putR2(url,f,ty,onp){return new Promise((res,rej)=>{const x=new XMLHttpRequest();x.open('PUT',url);x.setRequestHeader('Content-Type',ty);x.upload.onprogress=e=>e.lengthComputable&&onp(e.loaded/e.total);x.onload=()=>x.status<300?res():rej(new Error('Upload failed ('+x.status+')'));x.onerror=()=>rej(new Error('Upload interrupted. Check your connection.'));x.send(f)})}
 async function bigUpload(f,onp){const ty=f.type||(/\.(jpe?g|png|heic|webp)$/i.test(f.name)?'image/jpeg':'video/mp4');let last;for(let t=0;t<3;t++){try{const {put,key,url}=await callFn('/upload-url',{name:f.name,type:ty,size:f.size});await putR2(put,f,ty,onp);return {key,url}}catch(e){last=e;if(/set up|up to|Only/.test(e.message))break}}throw last}
 function dropMedia(list){const sbp=list.filter(a=>a.path&&!a.r2).map(a=>a.path),r=list.filter(a=>a.r2).map(a=>a.path);if(sbp.length)sb.storage.from('media').remove(sbp);if(r.length)callFn('/upload-delete',{keys:r}).catch(()=>{})}
@@ -783,7 +786,7 @@ function scriptSheet(s){
    for(let i=0;i<add.length;i++){btn.textContent=`Uploading ${i+1} of ${add.length}…`;const f=add[i].file;
     const ext=((f.name||'').split('.').pop()||'').toLowerCase().replace(/[^a-z0-9]/g,'').slice(0,5)||(add[i].kind==='video'?'mp4':'jpg');
     const meta={kind:add[i].kind,type:f.type||'',name:(f.name||'').slice(0,120),size:f.size};
-    if(f.size>MAXB){const lbl=`Uploading ${i+1} of ${add.length}`;const {key,url}=await bigUpload(f,p=>btn.textContent=`${lbl} · ${Math.round(p*100)}%`);up.push({path:key,url,r2:true,...meta});continue}
+    if(f.size>MAXB||f.type.startsWith('video')){const lbl=`Uploading ${i+1} of ${add.length}`;const {key,url}=await bigUpload(f,p=>btn.textContent=`${lbl} · ${Math.round(p*100)}%`);up.push({path:key,url,r2:true,...meta});continue}
     const path=`${Date.now()}-${Math.random().toString(36).slice(2,8)}.${ext}`;
     const {error}=await sb.storage.from('media').upload(path,f,{contentType:f.type||undefined,cacheControl:'31536000',upsert:false});if(error)throw error;
     const url=sb.storage.from('media').getPublicUrl(path).data.publicUrl;
@@ -1282,7 +1285,7 @@ async function renderOnbEdit(){
    else if(a==='noimg'){delete s.image}
    else if(a==='novid'){delete s.video}
    else if(a==='vid'){const inp=document.createElement('input');inp.type='file';inp.accept='video/*';inp.onchange=async()=>{const f=inp.files[0];if(!f)return;b.disabled=true;b.textContent='Uploading…';try{
-     if(f.size>MAXB){const {url}=await bigUpload(f,p=>b.textContent=`Uploading ${Math.round(p*100)}%`);s.video=url}
+     if(f.size>MAXB||f.type.startsWith('video')){const {url}=await bigUpload(f,p=>b.textContent=`Uploading ${Math.round(p*100)}%`);s.video=url}
      else{const path=`onb-${Date.now()}.${(f.name.split('.').pop()||'mp4').toLowerCase().replace(/[^a-z0-9]/g,'')}`;const {error}=await sb.storage.from('media').upload(path,f,{contentType:f.type||'video/mp4'});if(error)throw error;s.video=sb.storage.from('media').getPublicUrl(path).data.publicUrl}
      toast('Video added. Tap Save to make it live.');lastHTML='';renderOnbEdit()}catch(e){toast('Upload failed: '+(e.message||''));b.disabled=false;b.textContent='Add video'}};inp.click();return}
    else if(a==='img'){const inp=document.createElement('input');inp.type='file';inp.accept='image/*';inp.onchange=async()=>{const f=inp.files[0];if(!f)return;b.textContent='Uploading…';try{const path=`onb-${Date.now()}.${(f.name.split('.').pop()||'jpg').toLowerCase().replace(/[^a-z0-9]/g,'')}`;const {error}=await sb.storage.from('media').upload(path,f,{contentType:f.type});if(error)throw error;s.image=sb.storage.from('media').getPublicUrl(path).data.publicUrl;lastHTML='';renderOnbEdit()}catch(e){toast('Upload failed');b.textContent='Add picture'}};inp.click();return}
