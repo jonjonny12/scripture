@@ -439,7 +439,7 @@ const NBW=['trades','charts','markets','onchain','candles','trader','longs','bag
 const NBG=['#fe2c55','#0a0a0d','#2446d8','#0a0a0d','#0a0a0d','#0c6b4b','#0a0a0d','#fe2c55'],NBLAST=7;
 // Who to follow: name, handle, photo (empty shows a star), background, link.
 const NBSTAR='<svg width="31" height="31" viewBox="0 0 24 24" fill="#fff"><path d="M12 2.500l2.900 6.300 6.900.8-5.100 4.700 1.400 6.800L12 17.700l-6.100 3.400 1.400-6.800L2.200 9.600l6.900-.8z"/></svg>';
-const NBFO={political:[['President','@potus','','#2446d8','https://www.instagram.com/potus/'],['JD Vance','@vp','follow/vp.jpg','#c41740','https://www.instagram.com/vp/'],['The White House','@whitehouse','','#2446d8','https://www.instagram.com/whitehouse/']],
+const NBFO={political:[['Donald Trump','@realdonaldtrump','follow/trump.jpg','#2446d8','https://www.instagram.com/realdonaldtrump/'],['JD Vance','@vp','follow/vp.jpg','#c41740','https://www.instagram.com/vp/'],['The White House','@whitehouse','follow/whitehouse.jpg','#f1f0ec','https://www.instagram.com/whitehouse/']],
  lifestyle:[['Day in my life','Follow a few you like','','#b3560a','https://www.tiktok.com/search?q=day%20in%20my%20life'],['Morning routines','Follow a few you like','','#b3560a','https://www.tiktok.com/search?q=morning%20routine'],['Gym and food','Follow a few you like','','#b3560a','https://www.tiktok.com/search?q=gym%20and%20food%20vlog']]};
 let nbT=0,nbLast=-1,nbChk={};
 const nbS=()=>onbState.nb||(onbState.nb={step:0,acc:[0,0,0],fol:[0,0,0],real:true,name:(nameOf(me)||'').split(/[\s._]/)[0].slice(0,12),w:0,f:0,bio:0,dot:0,age:22,amt:'',lane:'political'});
