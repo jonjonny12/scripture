@@ -109,8 +109,8 @@ async function ttAccessToken(accountId: string): Promise<string> {
   return j.access_token;
 }
 
-// When someone connects TikTok, tidy up their Scripture profile: their first TikTok sets the display name (only if they never
-// picked one) and its picture is used if they have none. The username is never touched: it's their sign-in and invite code.
+// When someone connects TikTok, tidy up their Scripture profile: their first TikTok sets the display name (they can
+// change it back in the app) and its picture is used if they have none. The username is never touched: it's their sign-in and invite code.
 const TT_PROFILE_SKIP = ["jonnypunan1"]; // the owner's testing account
 const AVATAR_TYPES: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" }; // what the avatars bucket takes
 const AVATAR_MAX = 5 * 1024 ** 2;
@@ -134,8 +134,8 @@ async function copyAvatar(userId: string, src: string) {
 async function profileFromTikTok(acct: { id: string; creator_id: string }, info: any, reconnect: boolean) {
   const { data: p } = await admin.from("profiles").select("id,username,display_name,avatar_url,role,hidden").eq("id", acct.creator_id).single();
   if (!p || p.hidden || p.role === "admin" || TT_PROFILE_SKIP.includes(p.username)) return;
-  const name = cleanName(info.display_name), old = (p.display_name ?? "").trim();
-  if (name && !reconnect && (!old || old.toLowerCase() === p.username.toLowerCase())) {
+  const name = cleanName(info.display_name);
+  if (name && !reconnect) {
     const { count } = await admin.from("social_accounts").select("id", { count: "exact", head: true })
       .eq("creator_id", p.id).eq("platform", "tiktok").not("external_id", "is", null).neq("id", acct.id);
     if (count === 0) await admin.from("profiles").update({ display_name: name }).eq("id", p.id);
