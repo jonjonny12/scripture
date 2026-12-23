@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Scripture: scripts for creators</title><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="description" content="Scripture gives short-form creators scripts to film, and shows how many views each one gets."><meta name="theme-color" content="#0a0a0d">
+<link rel="icon" href="/icons/icon-192.png"><link rel="apple-touch-icon" href="/icons/apple-touch-icon.png"><link rel="manifest" href="/manifest.json">
+<script>/* Signed in, or opened from the home screen? Go straight to the app. */
+try{if(navigator.standalone===true||matchMedia('(display-mode: standalone)').matches||Object.keys(localStorage).some(k=>/^sb-.*-auth-token/.test(k)))location.replace('/')}catch(e){}</script>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:ital,wght@0,800;0,900;1,900&family=Inter:wght@400;600;700&display=swap">
+<style>
+:root{color-scheme:dark;--red:#fe2c55;--bg:#0a0a0d;--ink:#f4f4f6;--mute:#a9a9b6}
+*{box-sizing:border-box;margin:0;min-width:0}html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
+body{background:var(--bg);color:var(--ink);font:17px/1.5 Inter,system-ui,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+a{color:inherit;text-decoration:none}img{display:block;max-width:100%}
+h1,h2,h3{font-family:Montserrat,sans-serif;font-weight:800;letter-spacing:-.035em;line-height:1.04;text-wrap:balance}
+.w{max-width:1240px;margin:auto;padding-inline:max(20px,4vw)}
+.wm{font:italic 900 26px Montserrat,sans-serif;letter-spacing:-.04em}
+.b{display:inline-flex;align-items:center;justify-content:center;min-height:54px;padding:0 26px;border-radius:14px;font-weight:600;font-size:17px;border:0;cursor:pointer}
+.r{background:var(--red);color:#fff}.g{background:#1f1f27;color:#fff}.k{background:#0a0a0d;color:#fff}
+:focus-visible{outline:3px solid #fff;outline-offset:3px}
+.ph{border-radius:44px;border:8px solid #26262f;background:#000;overflow:hidden;box-shadow:0 40px 80px #0008}.ph img{width:100%;height:auto}
+header{position:absolute;inset:0 0 auto;z-index:3;padding-top:env(safe-area-inset-top,0px)}header .w{display:flex;align-items:center;justify-content:space-between;height:84px}
+header a.l{background:#0a0a0d;min-height:44px;padding:0 20px;font-size:15px}
+.hero{position:relative;overflow:hidden}.hero:before{content:"";position:absolute;inset:0 0 0 auto;width:31%;background:var(--red)}
+.hero .w{position:relative;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);height:min(820px,100vh);min-height:700px;align-items:center}
+.hero h1{font-size:clamp(46px,6.3vw,84px)}.hero p{color:#c6c6d0;font-size:20px;max-width:25em;margin:24px 0 32px}
+.bt{display:flex;flex-wrap:wrap;gap:12px}.lo{display:flex;align-items:center;gap:24px;margin-top:52px}.lo i{width:1px;height:28px;background:#3a3a45}
+.two{position:relative;height:100%}.two .ph{position:absolute;width:318px}.two .ph:nth-child(1){right:250px;top:190px;transform:rotate(-7deg)}.two .ph:nth-child(2){right:0;top:104px;transform:rotate(5deg)}
+.how{background:#fff;color:#0a0a0d;padding:110px 0 0}.how h2,.cat h2{font-size:clamp(36px,4.6vw,60px)}
+.st{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:36px;margin-top:56px}.st>div{display:flex;flex-direction:column}
+.st h3{font-size:27px;letter-spacing:-.025em}.st p{color:#4c4c58;margin:10px 0 34px;max-width:21em}
+.cr{height:440px;overflow:hidden;margin-top:auto;display:flex;justify-content:center;align-items:flex-start}.cr .ph{width:min(310px,100%);box-shadow:none;border-color:#1c1c23}
+.rec{position:relative}.rec img{margin-top:-46%}.rec:after{content:"";position:absolute;left:50%;top:345px;width:62px;height:62px;margin-left:-31px;border-radius:50%;background:var(--red);border:5px solid #fff;box-shadow:0 0 0 4px #0005}
+.cat{padding:110px 0}.cat ul{list-style:none;padding:0;margin-top:44px}.cat li{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr) minmax(0,.8fr);gap:24px;align-items:center;padding:26px 0;border-top:1px solid #26262f}
+.cat li:last-child{border-bottom:1px solid #26262f}.cat b{font:800 32px Montserrat,sans-serif;letter-spacing:-.03em}.cat span{color:var(--mute)}.cat em{font-style:normal;font-weight:600;color:#ff5c7c;text-align:right}
+.end{background:var(--red);color:#fff}.end .w{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:48px;align-items:center;padding-block:100px}
+.end h2{font-size:clamp(40px,5.4vw,72px)}.end label{display:block;font-weight:600;margin-bottom:10px}
+form{display:flex;gap:10px}input{flex:1;min-height:58px;border:0;border-radius:14px;background:#fff;color:#0a0a0d;font:600 17px Inter,sans-serif;padding:0 18px;color-scheme:light}input::placeholder{color:#6b6b78;font-weight:400}form .b{min-height:58px}
+.end p{margin-top:16px}.end p a{text-decoration:underline;text-underline-offset:3px;font-weight:600}
+footer .w{display:flex;flex-wrap:wrap;gap:14px 28px;align-items:center;padding-block:34px;color:var(--mute);font-size:15px}footer .wm{color:#fff;margin-right:auto}
+@media(max-width:820px){.wm{font-size:24px}header .w{height:68px}header a.l{background:#1f1f27}
+.hero:before{width:100%;height:330px;top:auto;bottom:0}.hero .w{display:block;height:auto;min-height:0;padding-top:108px}.hero h1{font-size:clamp(46px,14.2vw,68px)}.hero p{font-size:18px;margin:18px 0 26px}.hero .b{flex:1 1 100%}
+.lo{margin-top:30px;justify-content:center}.two{height:470px;margin-top:42px}.two .ph{width:228px;border-radius:34px;border-width:6px}.two .ph:nth-child(1){right:auto;left:calc(50% - 178px);top:44px}.two .ph:nth-child(2){right:auto;left:calc(50% - 52px);top:12px}
+.how{padding-top:72px}.st{grid-template-columns:minmax(0,1fr);gap:56px;margin-top:40px}.cr{height:380px}.st p{margin-bottom:24px}.cr .ph{width:280px}.rec:after{top:296px}
+.st>div:not(:last-child) .cr{border-bottom:1px solid #dcdce2}
+.cat{padding:72px 0}.cat li{grid-template-columns:minmax(0,1fr) auto;gap:4px 16px;padding:20px 0}.cat b{font-size:27px}.cat span{grid-row:2;grid-column:1/-1}
+.end .w{grid-template-columns:minmax(0,1fr);gap:32px;padding-block:72px}footer .wm{flex-basis:100%}}
+@media(max-width:400px){form{flex-direction:column}form .b,input{flex:none;width:100%}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style></head><body>
+<header><div class=w><a class=wm href="#">scripture.</a><a class="b l" href="/?login">Log in</a></div></header>
+<section class=hero><div class=w><div><h1>Scripts worth filming.</h1><p>Pick a script, film it on your phone, post it, and see how many views it gets.</p><div class=bt><a class="b r" href="#join">I have an invite code</a><a class="b g" href="#how">See how it works</a></div><div class=lo><img src="/site/kalshi-tight.png" alt=Kalshi style="height:28px"><i></i><img src="/site/fomo-tight.png" alt=FOMO style="height:34px"></div></div>
+<div class=two><div class=ph><img src="/site/profile.webp" width="780" height="1644" alt="A creator’s profile with their views"></div><div class=ph><img src="/site/kalshi.webp" width="780" height="1644" alt="Kalshi scripts in the app"></div></div></div></section>
+<section class=how id=how><div class=w><h2>Three steps to a post</h2><div class=st>
+<div><h3>Pick a script</h3><p>Every script shows the views it has already earned. Tap copy and it’s yours.</p><div class=cr><div class=ph><img src="/site/script.webp" width="780" height="1644" loading="lazy" alt="A script open in the app"></div></div></div>
+<div><h3>Film and post it</h3><p>Say it your way, in one take or ten. Add the hashtag so your video gets counted.</p><div class=cr><div class="ph rec"><img src="/site/film.webp" width="780" height="1644" loading="lazy" alt="Filming a video on a phone"></div></div></div>
+<div><h3>Watch the views</h3><p>Connect your TikTok or Instagram. Your views update about every hour, next to the script you used.</p><div class=cr><div class=ph><img src="/site/top.webp" width="780" height="1644" loading="lazy" alt="Scripts ranked by views"></div></div></div>
+</div></div></section>
+<section class=cat><div class=w><h2>Post what fits you</h2><ul>
+<li><b>Kalshi</b><span>Trading on real-world events</span><em>#kalshi</em></li><li><b>FOMO</b><span>Trading with friends</span><em>#fomo</em></li><li><b>Political</b><span>News and the stories behind it</span><em>#ww3 #war</em></li><li><b>Lifestyle</b><span>Everyday, personal videos</span><em>#lifestyle</em></li></ul></div></section>
+<section class=end id=join><div class=w><h2>Got an invite code?</h2><div><form action="/"><input id=inv name=invite placeholder="Enter your code" aria-label="Invite code" autocomplete=off autocapitalize=characters required><button class="b k">Join</button></form><p>Already have an account? <a href="/?login">Log in</a></p></div></div></section>
+<footer><div class=w><span class=wm>scripture.</span><a href="/privacy.html">Privacy Policy</a><a href="/terms.html">Terms of Service</a><span>App screens show sample data</span></div></footer>
+</body></html>
