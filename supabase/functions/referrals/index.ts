@@ -62,7 +62,7 @@ Deno.serve(async () => {
     return { name: p.username as string, app: shown.filter((x) => x.id !== p.id && x.invited_with && owner.get(x.invited_with) === p.id).length, dis: l?.uses ?? 0, code: l?.code };
   }).sort((a, b) => (b.app + b.dis) - (a.app + a.dis) || a.name.localeCompare(b.name));
   const esc = (t: string) => t.replace(/([_*~`|\\])/g, "\\$1");
-  const line = (r: typeof rows[0], i: number) => `**${i + 1}. ${esc(r.name)}**: ${r.app} app · ${r.dis} Discord${r.code ? ` · [link](https://discord.gg/${r.code})` : ""}`;
+  const line = (r: typeof rows[0], i: number) => `**#${i + 1} ${esc(r.name)}** · ${r.app} app · ${r.dis} Discord${r.code ? ` · [link](https://discord.gg/${r.code})` : ""}`;
   const active = rows.filter((r) => r.app + r.dis > 0), rest = rows.filter((r) => r.app + r.dis === 0);
   const fit = (list: string[], max: number) => { let o = ""; for (const x of list) { if (o.length + x.length + 1 > max) { o += "…"; break; } o += x + "\n"; } return o; };
   const sum = (k: "app" | "dis") => rows.reduce((n, r) => n + r[k], 0);

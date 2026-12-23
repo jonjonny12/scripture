@@ -466,3 +466,5 @@ alter table public.referral_state enable row level security;
 revoke all on public.referral_links, public.referral_state from anon, authenticated;
 grant all on public.referral_links, public.referral_state to service_role;
 insert into public.referral_state (id, counter_channel, invite_channel) values (1, '1585360047242874920', '1556977755869151275') on conflict (id) do nothing;
+do $$ begin perform cron.unschedule('scripture-referrals'); exception when others then null; end $$;
+select cron.schedule('scripture-referrals', '*/5 * * * *', $job$ select net.http_post(url := 'https://djfpfukzxqnpvephoihj.supabase.co/functions/v1/referrals', body := '{}'::jsonb, timeout_milliseconds := 25000) $job$);
