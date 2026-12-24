@@ -152,6 +152,19 @@ h2{font:800 17px Montserrat,sans-serif;margin:20px 0 10px}
 .day.blank{visibility:hidden}.day .d{font-size:11px;color:var(--mute);font-weight:600}.day .a{font-size:11px;font-weight:700;letter-spacing:-.3px;white-space:nowrap;overflow:hidden}
 .day.today{border-color:#fff}.day.g .d{color:#fff}
 .fpw{margin-top:18px;padding:16px;border:1px solid var(--line);border-radius:16px;font-size:14px;line-height:1.5}.fpw p{margin:4px 0 8px;color:#a0a0aa}.fpw ol{margin:0 0 14px;padding-left:20px}.fpw .btn{display:flex;align-items:center;justify-content:center;text-decoration:none}.fpw .btn+.btn{margin-top:8px}
+/* ---- News: one update fills the screen. Swipe sideways for its pictures, up for the next update. ---- */
+.tab{position:relative}.ndot{position:absolute;top:3px;left:calc(50% + 7px);width:10px;height:10px;border-radius:99px;background:var(--red,#fe2c55);border:2px solid #0a0a0d;box-sizing:content-box}.ndot[hidden]{display:none}
+main.nwm{padding:0;overflow:hidden}.nw{height:100%;overflow-y:auto;scroll-snap-type:y mandatory;scroll-padding-top:10px;padding:10px 12px calc(84px + var(--sb));scrollbar-width:none}.nw::-webkit-scrollbar,.nw-s::-webkit-scrollbar{display:none}
+.nw-c{position:relative;height:calc(100% - 26px);border-radius:30px;overflow:hidden;display:flex;flex-direction:column;scroll-snap-align:start;scroll-snap-stop:always;color:#fff;margin-bottom:12px}
+.nw-s{flex:1;min-height:0;display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none}.nw-p{position:relative;flex:0 0 100%;height:100%;overflow:hidden;scroll-snap-align:start;scroll-snap-stop:always}
+.nw-p .bk{position:absolute;inset:-30px;width:calc(100% + 60px);height:calc(100% + 60px);object-fit:cover;filter:blur(26px) brightness(.55)}.nw-p .ft{position:relative;width:100%;height:100%;object-fit:contain}
+.nw-b{position:absolute;z-index:2;top:14px;left:18px;right:18px;display:flex;gap:5px;pointer-events:none}.nw-b i{flex:1;height:4px;border-radius:9px;background:#ffffff59;box-shadow:0 0 6px #0005;transition:background .2s}.nw-b i.on{background:#fff}
+.nw-t{flex:none;padding:20px 22px 18px}.nw-t h2{font:800 clamp(25px,7.6vw,38px)/1.06 Montserrat,sans-serif;letter-spacing:-.035em;margin:0;overflow-wrap:anywhere}.nw-t p{margin:10px 0 0;font-size:16px;line-height:1.45;color:#ffffffd9;white-space:pre-line;overflow-wrap:anywhere}
+.nw-t p.cl{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}.nw-mo{all:unset;cursor:pointer;font-weight:700;font-size:15px;padding:8px 0 0}.nw-go{display:flex;align-items:center;justify-content:center;min-height:50px;border-radius:99px;background:#fff;color:#111;font-weight:700;font-size:16px;text-decoration:none;margin-top:16px;padding:0 18px}
+.nw-m{display:flex;align-items:center;gap:9px;margin-top:14px;font-size:14px;color:#ffffffb3}.nw-m .nby{flex:1}.nw-m button{all:unset;cursor:pointer;font-weight:700;color:#fff;padding:8px 4px}.nw-m button.nw-n{background:#ffffff24;border-radius:99px;padding:8px 15px}.nw-c.np{justify-content:flex-end}.nw-c.np .nw-t h2{font-size:clamp(34px,11vw,54px)}.nw-c.np .nw-t{padding-top:30px}.nw-full{white-space:pre-line;font-size:16px;line-height:1.55;overflow-wrap:anywhere}
+.nw-e{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:0 34px 90px;color:var(--mute)}.nw-e b{color:#fff;font:800 24px Montserrat,sans-serif;margin-bottom:6px}
+.np-g{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.np-g>*{position:relative;aspect-ratio:4/5;border-radius:14px;overflow:hidden}.np-i{background:#222 center/cover;touch-action:none;cursor:grab}.np-i.dr{opacity:.55;outline:3px solid #fff;outline-offset:-3px}.np-i button{all:unset;cursor:pointer;position:absolute;top:0;right:0;width:34px;height:34px;display:grid;place-items:center;font-size:12px}.np-i button::before{content:"";position:absolute;inset:6px;border-radius:99px;background:#000b}.np-i button span{position:relative}.np-a{border:2px dashed #ffffff3a;display:grid;place-items:center;text-align:center;font-size:13px;font-weight:600;color:var(--mute);cursor:pointer;background:none}.np-a b{display:block;font-size:26px;color:#fff;line-height:1.1}
+.np-sw{display:flex;align-items:center;gap:12px;margin:18px 0 4px}.np-sw span{flex:1}.np-sw small{display:block;color:var(--mute)}.np-sw input{appearance:none;-webkit-appearance:none;width:52px;height:32px;border-radius:99px;background:#3a3a42;position:relative;cursor:pointer;flex:none;margin:0;transition:background .2s}.np-sw input::after{content:"";position:absolute;top:3px;left:3px;width:26px;height:26px;border-radius:99px;background:#fff;transition:transform .2s}.np-sw input:checked{background:var(--red,#fe2c55)}.np-sw input:checked::after{transform:translateX(20px)}
 .lb.mc{flex-wrap:wrap}.mcb{flex:1 0 100%;display:flex;gap:8px;padding-left:44px}.mcb .btn{flex:1 1 auto;padding:0 8px;white-space:nowrap}.rlink{display:block;padding:14px;border-radius:14px;border:1px solid var(--line);font-size:14px;line-height:1.45;overflow-wrap:anywhere;user-select:all;-webkit-user-select:all;margin:14px 0}
 .wk,.src,.lb{display:flex;align-items:center;gap:10px;padding:11px 2px;border-top:1px solid var(--line);font-size:14px}
 .toptabs{margin-bottom:10px}
@@ -367,8 +380,8 @@ select.f{appearance:none;background-image:linear-gradient(45deg,transparent 50%,
 <script>
 {
 const CFG=window.SCRIPTURE_CONFIG||{};
-const CATS={kalshi:'Kalshi',fomo:'FOMO',political:'Political',lifestyle:'Lifestyle',usqr:'USQR'};
-const BLURB={kalshi:'Prediction-market scripts',fomo:'Urgency and hype scripts',political:'Politics-angle scripts',lifestyle:'Day-in-the-life and lifestyle scripts',usqr:'USQR scripts'};
+const CATS={kalshi:'Kalshi',fomo:'FOMO',political:'Political',lifestyle:'Lifestyle'};
+const BLURB={kalshi:'Prediction-market scripts',fomo:'Urgency and hype scripts',political:'Politics-angle scripts',lifestyle:'Day-in-the-life and lifestyle scripts'};
 const PAL=['#22c55e','#f5a524','#7c8cff','#e879f9','#38bdf8','#fb7185','#a3e635'];
 const AVC=['#fe2c55','#7c3aed','#0ea5e9','#f59e0b','#10b981','#ec4899','#6366f1','#14b8a6'];
 const MON=['January','February','March','April','May','June','July','August','September','October','November','December'];
@@ -399,7 +412,7 @@ window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredIns
 const isAdmin=()=>me?.role==='admin';
 const canEditScript=s=>!!s&&(s.created_by===me?.id||isAdmin());
 const PLAT={tiktok:'TikTok',instagram:'Instagram',facebook:'Facebook'},PCOL={tiktok:'#25f4ee',instagram:'#e1306c',facebook:'#1877f2'};
-const PCATS={kalshi:'Kalshi',fomo:'FOMO',political:'Political',lifestyle:'Lifestyle',usqr:'USQR'};
+const PCATS={kalshi:'Kalshi',fomo:'FOMO',political:'Political',lifestyle:'Lifestyle'};
 const fmtN=n=>n==null?'—':Number(n)>=1e6?(n/1e6).toFixed(1).replace(/\.0$/,'')+'M':Number(n)>=1e3?(n/1e3).toFixed(1).replace(/\.0$/,'')+'k':String(n);
 let per='all';try{per=localStorage.getItem('per')||'all'}catch{}
 let gains={};
@@ -486,6 +499,7 @@ const NEW_LOOK=true,TEST_COPY=/^scripture-(git-|[a-z0-9]{9}-).*\.vercel\.app$/.t
 // Big art on the "pick a side" screen: the same shapes as the tab icons, without the tile.
 const NBI={po:'<path d="M11.250 1.600a.75.75 0 0 1 1.500 0v.15h2.650a.5.5 0 0 1 .5.5v1.700a.5.5 0 0 1-.5.5h-2.650V5.300h-1.500z"/><path d="M7.150 9.300a4.950 4.350 0 0 1 9.700 0L12 7.350z"/><path fill-rule="evenodd" d="M12 8.750l9.500 3.850a.8.8 0 0 1 .5.740v.460a.8.8 0 0 1-.8.8H2.800a.8.8 0 0 1-.8-.8v-.460a.8.8 0 0 1 .5-.740zM12 10.850a1.150 1.150 0 1 0 0 2.300 1.150 1.150 0 0 0 0-2.300z"/><rect x="3.400" y="15.500" width="2.700" height="4" rx=".35"/><rect x="8.230" y="15.500" width="2.700" height="4" rx=".35"/><rect x="13.070" y="15.500" width="2.700" height="4" rx=".35"/><rect x="17.900" y="15.500" width="2.700" height="4" rx=".35"/><rect x="2" y="20.400" width="20" height="2.400" rx=".8"/>',
  li:'<circle cx="12" cy="10.500" r="2.650"/><path d="M7.500 17.300v-.6a3.300 3.300 0 0 1 3.300-3.200h2.400a3.300 3.300 0 0 1 3.300 3.200v.6a.7.7 0 0 1-.7.7H8.200a.7.7 0 0 1-.7-.7z"/><path d="M12 6.300C9.900 4.900 8.900 3.900 8.900 2.700a1.700 1.700 0 0 1 3.100-1 1.700 1.700 0 0 1 3.100 1c0 1.200-1 2.200-3.100 3.600z"/><path d="M6.200 4.300A9.700 9.700 0 0 0 5.200 18.900M17.800 4.300a9.700 9.700 0 0 1 1 14.600" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M9.600 20.700h4.800v1.300H9.600z"/><rect x="7.800" y="19.300" width="2.100" height="4.100" rx=".7"/><rect x="14.100" y="19.300" width="2.100" height="4.100" rx=".7"/>'};
+BICON.news='<svg viewBox="0 0 24 24" fill="currentColor"><path d="M20.500 3.200a1 1 0 0 0-1.400-.9L9.500 6.400H5A3 3 0 0 0 2 9.400v2.700a3 3 0 0 0 2.600 3l1.100 5.300a1.700 1.700 0 0 0 1.700 1.400h.9a1.700 1.700 0 0 0 1.700-2.100l-.9-4.500 9.900 4.200a1 1 0 0 0 1.500-.9z"/></svg>';
 if(NEW_LOOK)Object.assign(BICON,{political:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M11.250 1.600a.75.75 0 0 1 1.500 0v.15h2.650a.5.5 0 0 1 .5.5v1.700a.5.5 0 0 1-.5.5h-2.650V5.300h-1.500z"/><path d="M7.150 9.300a4.950 4.350 0 0 1 9.700 0L12 7.350z"/><path fill-rule="evenodd" d="M12 8.750l9.500 3.850a.8.8 0 0 1 .5.740v.460a.8.8 0 0 1-.8.8H2.800a.8.8 0 0 1-.8-.8v-.460a.8.8 0 0 1 .5-.740zM12 10.850a1.150 1.150 0 1 0 0 2.300 1.150 1.150 0 0 0 0-2.300z"/><rect x="3.400" y="15.500" width="2.700" height="4" rx=".35"/><rect x="8.230" y="15.500" width="2.700" height="4" rx=".35"/><rect x="13.070" y="15.500" width="2.700" height="4" rx=".35"/><rect x="17.900" y="15.500" width="2.700" height="4" rx=".35"/><rect x="2" y="20.400" width="20" height="2.400" rx=".8"/></svg>',lifestyle:'<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="10.500" r="2.650"/><path d="M7.500 17.300v-.6a3.300 3.300 0 0 1 3.300-3.200h2.400a3.300 3.300 0 0 1 3.300 3.200v.6a.7.7 0 0 1-.7.7H8.200a.7.7 0 0 1-.7-.7z"/><path d="M12 6.300C9.900 4.900 8.900 3.900 8.900 2.700a1.700 1.700 0 0 1 3.100-1 1.700 1.700 0 0 1 3.100 1c0 1.200-1 2.200-3.100 3.600z"/><path d="M6.200 4.300A9.700 9.700 0 0 0 5.200 18.900M17.800 4.300a9.700 9.700 0 0 1 1 14.600" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M9.600 20.700h4.800v1.300H9.600z"/><rect x="7.800" y="19.300" width="2.100" height="4.100" rx=".7"/><rect x="14.100" y="19.300" width="2.100" height="4.100" rx=".7"/></svg>',creators:'<svg viewBox="0 0 24 24"><defs><mask id="mTop"><rect width="24" height="24" fill="#fff"/><g fill="#000"><rect x="5.700" y="11.500" width="3.500" height="6.600" rx="1.200"/><rect x="10.250" y="6" width="3.500" height="12.100" rx="1.200"/><rect x="14.800" y="13.600" width="3.500" height="4.500" rx="1.200"/></g></mask></defs><rect x="2.200" y="2.200" width="19.600" height="19.600" rx="5.600" fill="currentColor" mask="url(#mTop)"/></svg>'});
 const NBC='<svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.500l4.500 4.500L19 7.500"/></svg>';
 const NBW=['trades','charts','markets','onchain','candles','trader','longs','bags','calls','bulls','crypto','capital'],NBF=['milo','nova','reese','kai','luca','skye','remy','jules'],NBD=['🟢','🟡','🔴','🔵'];
@@ -615,12 +629,12 @@ function tpPreview(id){const sc=scripts.find(x=>x.id===id);if(!sc)return;const r
  d.querySelector('.cl').onclick=tpClose;d.querySelector('.us').onclick=()=>{tpClose();if(view===r.s.cat)return scriptView(r.s);focusScript=r.s.id;q='';location.hash=r.s.cat};$('#phone').appendChild(d);d.querySelector('.cl').focus();tpPlay(d.querySelector('.vd'),r.best,r.s)}
 window.addEventListener('hashchange',tpClose);
 
-const TABS=[['kalshi','Kalshi'],['fomo','FOMO'],['political','Political'],['lifestyle','Lifestyle'],['usqr','USQR'],['pnl','PnL'],['creators','Top']];
+const TABS=[['kalshi','Kalshi'],['fomo','FOMO'],['political','Political'],['lifestyle','Lifestyle'],['news','News'],['pnl','PnL'],['creators','Top']];
 function shell(){
  $('#app').innerHTML=`<header class="hdr"><span class="logo">scripture</span>${TEST_COPY?'<span class="nltest">Test copy</span>':''}<button class="me" id="meBtn" aria-label="Settings"></button></header>
  <main id="main" aria-live="polite"></main>
  <button class="fab" id="fab" aria-label="Add script">+</button>
- <nav class="tabs" id="tabs">${TABS.map(([v,l])=>`<button class="tab" data-v="${v}">${v==='usqr'?'<img class="tlogo" src="icons/usqr-tab.png" alt="">':v==='fomo'||v==='kalshi'?`<span class="tmask ${v}"></span>`:BICON[v]?BICON[v]:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICON[v]}</svg>`}${l}</button>`).join('')}</nav>`;
+ <nav class="tabs" id="tabs">${TABS.map(([v,l])=>`<button class="tab" data-v="${v}">${v==='fomo'||v==='kalshi'?`<span class="tmask ${v}"></span>`:BICON[v]?BICON[v]:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICON[v]}</svg>`}${l}${v==='news'?'<i class="ndot" hidden aria-label="New update"></i>':''}</button>`).join('')}</nav>`;
  $('#tabs').onclick=e=>{const t=e.target.closest('.tab');if(t){q='';location.hash=t.dataset.v;$('#main').scrollTop=0}};
  $('#meBtn').onclick=()=>{location.hash='settings';$('#main').scrollTop=0};
  $('#fab').onclick=()=>scriptSheet(null);
@@ -644,6 +658,8 @@ function render(){
  $('#meBtn').innerHTML=`<span>@${esc(me.username)}</span>${avatar(me)}`;
  document.querySelectorAll('.tab').forEach(t=>t.setAttribute('aria-current',(t.dataset.v===view||(view==='profile'&&t.dataset.v==='creators'))?'page':'false'));
  $('#fab').classList.toggle('on',!!me&&view in CATS);
+ $('#main').classList.toggle('nwm',view==='news');newsDot();
+ if(view==='news')return renderNews();
  if(view==='pnl')return renderPnl();
  if(view==='creators')return renderCreators();
  if(view==='settings')return renderSettings();
@@ -655,6 +671,56 @@ function installCard(){
  if(standalone)return'';try{if(localStorage.getItem('hideInstall'))return''}catch{}
  const ios=/iphone|ipad|ipod/i.test(navigator.userAgent);
  return `<div class="install"><img src="/icons/icon-192.png" alt=""><div class="t"><b>Add Scripture to your home screen</b><span>${deferredInstall?'Install it like an app.':ios?'Tap Share ⬆︎ then “Add to Home Screen”.':'Open the browser menu ⋮ then “Add to Home screen”.'}</span></div>${deferredInstall?'<button class="btn red" data-a="install" style="height:38px">Install</button>':''}<button class="xx" data-a="hideinstall" aria-label="Dismiss">✕</button></div>`;
+}
+
+/* ---------- News ---------- */
+let news=[];
+const NTINT=['#7a1230','#17112f','#075c46','#24356e'],tintOf=(n,i)=>/^#[0-9a-f]{6}$/i.test(n.media?.[0]?.tint||'')?n.media[0].tint:NTINT[i%NTINT.length];
+async function loadNews(){const {data}=await sb.from('announcements').select('*').order('created_at',{ascending:false}).limit(60);if(!data)return;news=data;newsDot();if(view==='news')render()}
+const newsSeen=v=>{try{if(v)localStorage.setItem('newsSeen',v);return localStorage.getItem('newsSeen')||''}catch{return ''}};
+function newsDot(){const d=$('.ndot');if(!d)return;const n=news[0];if(view==='news'&&n)newsSeen(n.created_at);d.hidden=!n||n.created_by===me?.id||new Date(n.created_at)<=new Date(newsSeen()||0)}
+function renderNews(){
+ if(!news.length)return setMain(!ready?'<div class="nw-e"><b>Loading…</b></div>':`<div class="nw-e"><b>No updates yet</b>${isAdmin()?'<span>Post one and every creator sees it here.</span><button class="btn red" data-a="nwnew" style="margin-top:18px">Post an update</button>':'<span>When there’s something new, it shows up here.</span>'}</div>`);
+ const top=$('.nw')?.scrollTop||0,at={};document.querySelectorAll('.nw-c').forEach(c=>{const x=c.querySelector('.nw-s');if(x?.scrollLeft)at[c.dataset.id]=x.scrollLeft});
+ setMain(`<div class="nw">${news.map((n,i)=>{const m=Array.isArray(n.media)?n.media.filter(x=>/^https:\/\//.test(x.url||'')):[],by=profiles.find(p=>p.id===n.created_by),long=(n.body||'').length>130||(n.body||'').split('\n').length>3;
+  return `<article class="nw-c ${m.length?'':'np'}" data-id="${esc(n.id)}" style="background:${tintOf(n,i)}">${m.length>1?`<div class="nw-b" aria-hidden="true">${m.map((_,j)=>`<i class="${j?'':'on'}"></i>`).join('')}</div>`:''}${m.length?`<div class="nw-s" ${m.length>1?`tabindex="0" aria-label="${m.length} pictures, swipe sideways"`:''}>${m.map((x,j)=>`<div class="nw-p"><img class="bk" src="${esc(x.url)}" alt="" ${i||j?'loading="lazy"':''}><img class="ft" src="${esc(x.url)}" alt="${j?'':esc(n.title)}" ${i||j?'loading="lazy"':''}></div>`).join('')}</div>`:''}
+  <div class="nw-t"><h2>${esc(n.title)}</h2>${n.body?`<p class="${long?'cl':''}">${esc(n.body)}</p>${long?`<button class="nw-mo" data-a="nwmore" data-id="${esc(n.id)}">Read more</button>`:''}`:''}${n.link_url?`<a class="nw-go" href="${esc(n.link_url)}" target="_blank" rel="noopener">${esc(n.link_label||'Open')}</a>`:''}<div class="nw-m">${by&&!by.hidden?avatar(by,24):''}<span class="nby">${esc(by&&!by.hidden?nameOf(by):'Scripture')} · ${ago(n.created_at)}</span>${isAdmin()?`<button data-a="nwedit" data-id="${esc(n.id)}">Edit</button><button class="nw-n" data-a="nwnew">+ New</button>`:''}</div></div></article>`}).join('')}</div>`);
+ const box=$('.nw');if(top&&box.scrollTop!==top)box.scrollTop=top;
+ box.querySelectorAll('.nw-s').forEach(x=>{const d=x.parentNode.querySelectorAll('.nw-b i');if(d.length)x.addEventListener('scroll',()=>{const k=Math.round(x.scrollLeft/x.clientWidth);d.forEach((e,j)=>e.classList.toggle('on',j<=k))},{passive:true});const l=at[x.closest('.nw-c').dataset.id];if(l&&x.scrollLeft!==l)x.scrollLeft=l});
+}
+// Shrinks a picture for upload and picks a dark version of its main color for the text area
+function newsPic(file){return new Promise((res,rej)=>{const u=URL.createObjectURL(file),im=new Image();im.onload=()=>{const k=Math.min(1,1600/Math.max(im.naturalWidth,im.naturalHeight)),c=document.createElement('canvas');c.width=Math.max(1,Math.round(im.naturalWidth*k));c.height=Math.max(1,Math.round(im.naturalHeight*k));const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0,c.width,c.height);
+  const t=document.createElement('canvas');t.width=t.height=1;const y=t.getContext('2d');y.drawImage(c,0,c.height*.6,c.width,c.height*.4,0,0,1,1);let p=[...y.getImageData(0,0,1,1).data].slice(0,3);const L=(p[0]*.3+p[1]*.59+p[2]*.11)||1,f=Math.min(1,52/L);const tint='#'+p.map(v=>Math.round(Math.min(150,v*f)).toString(16).padStart(2,'0')).join('');
+  c.toBlob(b=>b?res({blob:b,tint,url:u}):rej(new Error('Couldn’t read that picture')),'image/jpeg',.88)};im.onerror=()=>{URL.revokeObjectURL(u);rej(new Error('Couldn’t read that picture'))};im.src=u})}
+async function newsFn(action,id){const {data:{session}}=await sb.auth.getSession();const r=await fetch(CFG.SUPABASE_URL+'/functions/v1/announce',{method:'POST',headers:{'Content-Type':'application/json',apikey:CFG.SUPABASE_KEY,Authorization:'Bearer '+(session?.access_token||'')},body:JSON.stringify({action,id})});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||'Discord didn’t answer');return j}
+function newsSheet(n){
+ if(!isAdmin())return;let pics=(n?.media||[]).map(m=>({...m})),drag=null;
+ openSheet(`<h2>${n?'Edit update':'New update'}</h2><form id="nf"><div class="np-g" id="npg"></div><p class="sub" style="margin:8px 0 0">Up to 10 pictures. Drag to change the order.</p><input type="file" id="npf" accept="image/*" multiple hidden>
+ <label for="nt">Title</label><input class="f" id="nt" maxlength="80" value="${esc(n?.title||'')}" placeholder="What’s new?"><label for="nb">Message</label><textarea class="f" id="nb" rows="4" maxlength="1500" placeholder="Say it in a sentence or two">${esc(n?.body||'')}</textarea>
+ <label for="nl">Button (optional)</label><input class="f" id="nl" maxlength="30" value="${esc(n?.link_label||'')}" placeholder="Button text, like Join now"><input class="f" id="nu" maxlength="500" inputmode="url" autocapitalize="off" value="${esc(n?.link_url||'')}" placeholder="Link it opens" aria-label="Button link" style="margin-top:8px">
+ ${n?.discord_message_id?'<p class="sub" style="margin-top:14px">This is in Discord too. Saving updates it there.</p>':`<div class="np-sw"><span>Post it in Discord too<small>${TEST_COPY?'Off in the test copy':'Goes in the announcements channel'}</small></span><input type="checkbox" id="nd" aria-label="Post it in Discord too" ${TEST_COPY?'disabled':n?'':'checked'}></div>`}
+ <div class="err" id="ne"></div><button class="btn red full" type="submit" style="margin-top:8px">${n?'Save':'Post update'}</button>${n?'<button class="btn ghost full" type="button" id="nx" style="margin-top:8px;color:#ff6b81">Delete update</button>':''}</form>`);
+ const g=$('#npg'),draw=()=>{g.innerHTML=pics.map((p,i)=>`<div class="np-i" data-i="${i}" style="background-image:url('${esc(p.url)}')"><button type="button" data-rm="${i}" aria-label="Remove picture ${i+1}"><span>✕</span></button></div>`).join('')+(pics.length<10?'<button type="button" class="np-a" id="npa"><span><b>+</b>Add</span></button>':'')};draw();
+ g.onclick=e=>{const x=e.target.closest('[data-rm]');if(x){pics.splice(+x.dataset.rm,1);return draw()}if(e.target.closest('#npa'))$('#npf').click()};
+ g.onpointerdown=e=>{const t=e.target.closest('.np-i');if(!t||e.target.closest('button'))return;drag=+t.dataset.i;t.classList.add('dr');g.setPointerCapture(e.pointerId)};
+ g.onpointermove=e=>{if(drag===null)return;const t=document.elementFromPoint(e.clientX,e.clientY)?.closest?.('.np-i');if(!t||+t.dataset.i===drag)return;const to=+t.dataset.i;pics.splice(to,0,pics.splice(drag,1)[0]);drag=to;draw();g.children[to].classList.add('dr')};
+ g.onpointerup=g.onpointercancel=()=>{drag=null;g.querySelectorAll('.dr').forEach(x=>x.classList.remove('dr'))};
+ $('#npf').onchange=async e=>{const fs=[...e.target.files].slice(0,10-pics.length);e.target.value='';$('#ne').textContent='';for(const f of fs){try{const p=await newsPic(f);urls.push(p.url);pics.push(p);if(!$('#npg'))return;draw()}catch(x){$('#ne').textContent=x.message}}};
+ $('#nf').onsubmit=async e=>{e.preventDefault();const title=$('#nt').value.trim(),body=$('#nb').value.trim(),label=$('#nl').value.trim();let url=$('#nu').value.trim();const er=$('#ne'),b=$('#nf button[type=submit]'),disc=!!$('#nd')?.checked;er.textContent='';
+  if(!title){er.textContent='Add a title first.';return}
+  if(url&&!/^[a-z]+:/i.test(url))url='https://'+url;if(url){try{if(new URL(url).protocol!=='https:')throw 0}catch{er.textContent='That link doesn’t look right.';return}}
+  if(label&&!url){er.textContent='Add the link the button opens.';return}
+  b.disabled=true;sheetBusy=true;const up=[];
+  try{const media=[];for(const p of pics){if(!p.blob){media.push({url:p.url,path:p.path,tint:p.tint});continue}b.textContent=`Uploading ${media.length+1} of ${pics.length}`;const path=`news-${Date.now()}-${Math.random().toString(36).slice(2,8)}.jpg`;const {error}=await sb.storage.from('media').upload(path,p.blob,{contentType:'image/jpeg',cacheControl:'31536000'});if(error)throw error;up.push(path);media.push({url:sb.storage.from('media').getPublicUrl(path).data.publicUrl,path,tint:p.tint})}
+   b.textContent='Saving…';const row={title,body:body||null,link_label:url?label||'Open':null,link_url:url||null,media};
+   const {data,error}=n?await sb.from('announcements').update(row).eq('id',n.id).select().single():await sb.from('announcements').insert({...row,created_by:me.id}).select().single();if(error)throw error;
+   if(n){const kept=new Set(media.map(m=>m.path)),gone=(n.media||[]).filter(m=>m.path&&!kept.has(m.path)).map(m=>m.path);if(gone.length)sb.storage.from('media').remove(gone)}
+   let note=n?'Saved':'Posted';if(!TEST_COPY&&(disc||n?.discord_message_id)){b.textContent='Sending to Discord…';try{await newsFn(n?.discord_message_id?'update':'post',data.id);note+=' here and in Discord'}catch(x){note+=' here. Discord failed: '+x.message}}
+   sheetBusy=false;closeSheet(true);toast(note);await loadNews();if(!n&&$('.nw'))$('.nw').scrollTop=0}
+  catch(x){sheetBusy=false;if(up.length)sb.storage.from('media').remove(up);if($('#ne')){er.textContent='Couldn’t save. '+(x?.message||'Try again.');b.disabled=false;b.textContent='Try again'}}};
+ if($('#nx'))$('#nx').onclick=async()=>{const x=$('#nx');if(!x.dataset.ok){x.dataset.ok=1;x.textContent='Tap again to delete it for good';return}x.disabled=true;
+  try{if(n.discord_message_id){if(TEST_COPY)throw new Error('This one is in Discord. Delete it from the live app.');await newsFn('delete',n.id)}const {error}=await sb.from('announcements').delete().eq('id',n.id);if(error)throw error;const ps=(n.media||[]).map(m=>m.path).filter(Boolean);if(ps.length)sb.storage.from('media').remove(ps);closeSheet(true);toast('Deleted');loadNews()}
+  catch(e){$('#ne').textContent=e.message||'Couldn’t delete it';x.disabled=false}};
 }
 
 /* ---------- Scripts ---------- */
@@ -689,6 +755,9 @@ async function onMainClick(e){
  if(a==='editname')return nameSheet();
  if(a==='invite')return copyInvite();
  if(a==='codes')return codesSheet();
+ if(a==='nwedit')return newsSheet(news.find(n=>n.id===b.dataset.id));
+ if(a==='nwnew')return newsSheet(null);
+ if(a==='nwmore'){const n=news.find(n=>n.id===b.dataset.id);if(n)openSheet(`<h2>${esc(n.title)}</h2><p class="nw-full">${esc(n.body)}</p>`);return}
  if(a==='resetpw'){const p=prof(b.dataset.id);if(p)resetSheet(p);return}
  if(a==='kick'){const p=prof(b.dataset.id);if(!p)return;if(!b.dataset.armed){b.dataset.armed=1;b.textContent='Delete @'+p.username+'?';return}
   b.disabled=true;b.textContent='Removing…';try{await callFn('/remove-user',{id:p.id});toast('@'+p.username+' removed');await loadProfiles();render()}catch(e){toast(e.message);b.disabled=false;b.textContent='Remove'}return}
@@ -1239,13 +1308,13 @@ const score=r=>!r?0:Object.values(r).reduce((s,v)=>s+(v==='free'?2:v==='unknown'
 const ONB_DEFAULT={steps:[
  {id:'welcome',kind:'guide',title:'Welcome to Scripture',body:'Watch this quick intro to see how UGC creators get views and get paid. Then we’ll set up your accounts together.',video:'media/welcome.mp4?v=3',poster:'media/welcome-poster.jpg?v=2',checklist:[]},
  {id:'type',kind:'choice',title:'What type of account are you making?',body:'Pick what this account will post. You can pick more than one.',multi:true,
-  options:[{value:'kalshi',label:'Kalshi',desc:'Prediction-market and money content'},{value:'fomo',label:'FOMO',desc:'Urgency and hype content'},{value:'political',label:'Political',desc:'News reactions and politics'},{value:'lifestyle',label:'Lifestyle',desc:'Day-in-the-life content'},{value:'usqr',label:'USQR',desc:'USQR content'}]},
+  options:[{value:'kalshi',label:'Kalshi',desc:'Prediction-market and money content'},{value:'fomo',label:'FOMO',desc:'Urgency and hype content'},{value:'political',label:'Political',desc:'News reactions and politics'},{value:'lifestyle',label:'Lifestyle',desc:'Day-in-the-life content'}]},
  {id:'names',kind:'names',title:'Pick your username',body:'Use the same name on every platform so people can find you. Get ideas that are free everywhere:'},
  {id:'propic',kind:'propic',title:'Make your profile picture',body:'Upload a selfie and get a realistic, professional podcast-style photo of you to use on every account.'},
  {id:'tiktok',kind:'guide',title:'Set up your TikTok',body:'Make a fresh TikTok just for this content.',checklist:['Sign up with a new email (not your personal account)','Pick a username that fits the niche','Add a profile picture and a one-line bio','Settings → Account → switch to a Creator or Business account','Watch and like videos in your niche for a day before posting']},
  {id:'instagram',kind:'guide',title:'Set up your Instagram',body:'Use the same name as your TikTok so people can find you.',checklist:['Create a new Instagram with the same username','Settings → Account type and tools → Switch to professional account → Creator','Add the same picture and bio']},
  {id:'facebook',kind:'guide',title:'Set up your Facebook Page',body:'Optional, but more views for the same video.',checklist:['Create a Facebook Page with the same name','Add the same picture','Turn on Reels for the Page']},
- {id:'tags',kind:'guide',title:'Always tag your posts',body:'Scripture tracks your views by hashtag. Put the tag for your category in every caption:',checklist:['Kalshi → #kalshi','FOMO → #fomo','Political → #ww3 or #war','Lifestyle → #lifestyle','USQR → #usqr']},
+ {id:'tags',kind:'guide',title:'Always tag your posts',body:'Scripture tracks your views by hashtag. Put the tag for your category in every caption:',checklist:['Kalshi → #kalshi','FOMO → #fomo','Political → #ww3 or #war','Lifestyle → #lifestyle']},
  {id:'connect',kind:'connect',title:'Connect your accounts',body:'Link them so your views show up in Scripture automatically. You can also do this later in Settings.'},
  {id:'done',kind:'done',title:'You’re all set',body:'Pick a script in your category, film it, and post it with your hashtag. Your views will show up here.'}]};
 let onbCfg=null,onbState=null,onbPreview=false;
@@ -1432,10 +1501,10 @@ async function start(session){
  if(!p){await new Promise(r=>setTimeout(r,800));({data:p}=await sb.from('profiles').select('*').eq('id',uid).maybeSingle())}
  if(!p){$('#app').innerHTML='<div class="auth"><span class="logo">scripture</span><p class="tag">Your profile is missing. The admin needs to run setup.sql in Supabase.</p><button class="btn" id="so">Sign out</button></div>';$('#so').onclick=()=>sb.auth.signOut();return}
  me=p;shell();route();
- await Promise.all([loadProfiles(),loadScripts(),loadPnl(),loadUses(),loadAccounts(),loadPosts()]);ready=true;render();syncMine();
+ await Promise.all([loadProfiles(),loadScripts(),loadPnl(),loadUses(),loadAccounts(),loadPosts(),loadNews()]);ready=true;render();syncMine();
  if(needsOnb()||(TEST_COPY&&!sessionStorage.nlSeen&&(sessionStorage.nlSeen=1)))setTimeout(()=>openOnb(false),400);
  const t={};const later=(n,f)=>{clearTimeout(t[n]);t[n]=setTimeout(f,250)};
- chan=sb.channel('live').on('postgres_changes',{event:'*',schema:'public',table:'scripts'},()=>later('s',loadScripts)).on('postgres_changes',{event:'*',schema:'public',table:'pnl_entries'},()=>later('p',loadPnl)).on('postgres_changes',{event:'*',schema:'public',table:'profiles'},()=>later('u',loadProfiles)).on('postgres_changes',{event:'*',schema:'public',table:'script_uses'},()=>later('x',loadUses)).on('postgres_changes',{event:'*',schema:'public',table:'posts'},()=>later('o',loadPosts)).on('postgres_changes',{event:'*',schema:'public',table:'social_accounts'},()=>later('a',loadAccounts)).subscribe();
+ chan=sb.channel('live').on('postgres_changes',{event:'*',schema:'public',table:'announcements'},()=>later('n',loadNews)).on('postgres_changes',{event:'*',schema:'public',table:'scripts'},()=>later('s',loadScripts)).on('postgres_changes',{event:'*',schema:'public',table:'pnl_entries'},()=>later('p',loadPnl)).on('postgres_changes',{event:'*',schema:'public',table:'profiles'},()=>later('u',loadProfiles)).on('postgres_changes',{event:'*',schema:'public',table:'script_uses'},()=>later('x',loadUses)).on('postgres_changes',{event:'*',schema:'public',table:'posts'},()=>later('o',loadPosts)).on('postgres_changes',{event:'*',schema:'public',table:'social_accounts'},()=>later('a',loadAccounts)).subscribe();
 }
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&me&&ready){loadScripts();loadPnl();loadProfiles();loadUses();loadAccounts();loadPosts();syncMine()}});
 let started=null;

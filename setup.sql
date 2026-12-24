@@ -499,3 +499,15 @@ grant all on public.password_resets to service_role;
 create or replace function public.end_sessions(uid uuid) returns void language sql security definer set search_path = '' as $$ delete from auth.sessions where user_id = uid $$;
 revoke all on function public.end_sessions(uuid) from public, anon, authenticated;
 grant execute on function public.end_sessions(uuid) to service_role;
+
+-- News tab: updates from admins, with picture carousels. Everyone signed in can read, only admins can write.
+create table if not exists public.announcements (id uuid primary key default gen_random_uuid(), title text not null check (char_length(title) between 1 and 80), body text check (char_length(body) <= 1500), media jsonb not null default '[]' check (jsonb_typeof(media) = 'array' and jsonb_array_length(media) <= 10), link_label text check (char_length(link_label) <= 30), link_url text check (link_url ~ '^https://'), created_by uuid references public.profiles(id) on delete set null, created_at timestamptz not null default now(), discord_message_id text);
+alter table public.announcements enable row level security;
+revoke all on public.announcements from anon;
+grant select, insert, update, delete on public.announcements to authenticated;
+grant all on public.announcements to service_role;
+drop policy if exists "news read" on public.announcements;
+create policy "news read" on public.announcements for select to authenticated using (true);
+drop policy if exists "news write" on public.announcements;
+create policy "news write" on public.announcements for all to authenticated using (public.is_admin()) with check (public.is_admin());
+do $$ begin alter publication supabase_realtime add table public.announcements; exception when duplicate_object then null; end $$;
