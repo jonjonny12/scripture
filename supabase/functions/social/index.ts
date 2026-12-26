@@ -167,15 +167,21 @@ async function igViews(mediaId: string, token: string): Promise<number | null> {
       const j = await graph(`${mediaId}/insights`, token, { metric });
       const v = j.data?.[0]?.values?.[0]?.value ?? j.data?.[0]?.total_value?.value;
       if (typeof v === "number") return v;
-    } catch (_) { /* try next metric */ }
+    } catch (e) { console.error("igViews", mediaId, metric, String((e as Error).message).slice(0, 200)); /* try next metric */ }
   }
   return null;
 }
-async function syncInstagram(acct: { id: string; creator_id: string; external_id?: string }, pages = 2) {
+// Reads the whole page of posts every time, but only asks for view counts on the newest 100,
+// plus up to 60 older ones that are new to us or were last checked over a day ago.
+const IG_FRESH = 100, IG_OLD_PER_RUN = 60;
+async function syncInstagram(acct: { id: string; creator_id: string; external_id?: string }, pages = 40) {
   const token = await metaToken(acct.id);
   const { data: a } = await admin.from("social_accounts").select("external_id").eq("id", acct.id).single();
   let next: string | null = `${a!.external_id}/media`, n = 0, saved = 0;
   const ov = await overridesFor(acct.creator_id);
+  const { data: have } = await admin.from("posts").select("external_id,synced_at").eq("account_id", acct.id).limit(5000);
+  const seen = new Map((have ?? []).map((x: any) => [String(x.external_id), +new Date(x.synced_at || 0)]));
+  let pos = 0, old = 0;
   let params: Record<string, string> = { fields: "id,caption,media_type,media_product_type,thumbnail_url,media_url,permalink,timestamp,like_count,comments_count", limit: "50" };
   while (next && n < pages) {
     n++;
@@ -184,7 +190,12 @@ async function syncInstagram(acct: { id: string; creator_id: string; external_id
     for (const m of j.data ?? []) {
       const caption = (m.caption || "").trim();
       const category = categoryOf(caption) ?? ov.get("instagram:" + igCode(m.permalink)) ?? ov.get("instagram:" + m.id) ?? null;
+      const fresh = pos++ < IG_FRESH;
       if (!category) continue;
+      if (!fresh) {
+        if (Date.now() - (seen.get(String(m.id)) ?? 0) < 24 * 3600e3 || old >= IG_OLD_PER_RUN) continue;
+        old++;
+      }
       rows.push({
         creator_id: acct.creator_id, account_id: acct.id, platform: "instagram", external_id: String(m.id),
         url: m.permalink || `https://www.instagram.com/`, caption: caption || null,
@@ -575,7 +586,7 @@ Deno.serve(async (req) => {
           account_id: acct.id, access_token: f.token, refresh_token: null, expires_at: null, scope: "meta", updated_at: new Date().toISOString(),
         });
         added++;
-        try { f.platform === "instagram" ? await syncInstagram(acct, 3) : await syncFacebook(acct); } catch (_) { /* retry hourly */ }
+        try { f.platform === "instagram" ? await syncInstagram(acct) : await syncFacebook(acct); } catch (_) { /* retry hourly */ }
       }
       if (!added) return back(taken ? "taken" : st.platform === "instagram" ? "noig" : "nopage");
       return back(st.platform);
