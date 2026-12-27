@@ -232,6 +232,9 @@ main.nwm{padding:0;overflow:hidden}.nw{height:100%;overflow-y:auto;padding:0 0 c
 .sheet-bg{position:absolute;inset:0;background:#000a;z-index:40;display:none;align-items:flex-end}.sheet-bg.on{display:flex}
 .sheet{width:100%;max-height:92%;overflow-y:auto;background:var(--card);border-radius:24px 24px 0 0;padding:10px 18px calc(18px + var(--sb));animation:sh .22s ease both}
 @keyframes sh{from{transform:translateY(40px);opacity:0}}
+.al{padding:4px 2px 6px}.al-k{position:relative;overflow:hidden;flex:none;width:60px;height:60px;border-radius:19px;background:var(--red);color:#fff;display:grid;place-items:center;font:900 28px/1 Montserrat,sans-serif}.al-k img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.sheet .al h2{margin:16px 0 0;font:900 27px/1.1 Montserrat,sans-serif;letter-spacing:-.045em;overflow-wrap:anywhere;text-wrap:balance;outline:0}.al p{margin:10px 0 20px;color:#c3c3cd;font-size:16px;line-height:1.45}
+.al-b{border:0;border-radius:99px;background:#fff;color:#0a0a0d;font-weight:700;cursor:pointer}.al-b:disabled{opacity:.6}.al>.al-b{width:100%;height:56px;font-size:17px}.al-l{width:100%;height:52px;margin-top:6px;border:0;background:none;color:#c3c3cd;font-weight:700;font-size:16px;cursor:pointer}.al button:focus-visible{outline:3px solid #fff;outline-offset:3px}
+.al-r{display:flex;align-items:center;gap:12px;padding:13px 0;border-top:1px solid var(--line)}.al-r .al-k{width:46px;height:46px;border-radius:14px;font-size:21px}.al-r>span:not(.al-k){flex:1;min-width:0}.al-r b{display:block;font-size:16px;line-height:1.25;overflow-wrap:anywhere}.al-r small{display:block;margin-top:2px;font-size:14px;color:#a9a9b5}.al-r .al-b{flex:none;height:46px;padding:0 17px;font-size:15px}
 .shead{position:sticky;top:-10px;z-index:3;background:var(--card);margin:-10px -18px 6px;padding:10px 18px 4px;display:flex;align-items:center;justify-content:center;min-height:44px}
 .grab{width:40px;height:5px;border-radius:9px;background:#444;cursor:pointer}
 .sx{position:absolute;right:12px;top:8px;width:36px;height:36px;border-radius:50%;border:0;background:var(--card2);color:#fff;font-size:16px;cursor:pointer}
@@ -880,12 +883,13 @@ function scriptView(s){
 
 /* ---------- Sheets ---------- */
 const bg=$('#sheetBg'),sh=$('#sheet');let urls=[];
-function openSheet(html){sh.innerHTML='<div class="shead"><div class="grab" data-close></div><button class="sx" type="button" aria-label="Close" data-close>✕</button></div>'+html;bg.classList.add('on');sh.scrollTop=0}
+function openSheet(html){const off=sheetOff;sheetOff=null;off?.();sh.innerHTML='<div class="shead"><div class="grab" data-close></div><button class="sx" type="button" aria-label="Close" data-close>✕</button></div>'+html;bg.classList.add('on');sh.scrollTop=0}
 sh.addEventListener('click',e=>{if(e.target.closest('[data-close]'))closeSheet()});
 {let y0=null;sh.addEventListener('touchstart',e=>{y0=sh.scrollTop<=0?e.touches[0].clientY:null},{passive:true});sh.addEventListener('touchend',e=>{if(y0!=null&&e.changedTouches[0].clientY-y0>90)closeSheet();y0=null},{passive:true})}
 // While a script is uploading/saving the sheet can't be dismissed; closing it mid-save is what caused double posts.
 let sheetBusy=false;addEventListener('beforeunload',e=>{if(sheetBusy){e.preventDefault();e.returnValue=''}});
-function closeSheet(force){if(sheetBusy&&force!==true){toast('Still saving your script, hang on…');return}bg.classList.remove('on');sh.innerHTML='';urls.forEach(u=>URL.revokeObjectURL(u));urls=[]}
+let sheetOff=null;
+function closeSheet(force){if(sheetBusy&&force!==true){toast('Still saving your script, hang on…');return}const off=sheetOff;sheetOff=null;off?.();bg.classList.remove('on');sh.innerHTML='';urls.forEach(u=>URL.revokeObjectURL(u));urls=[]}
 bg.addEventListener('click',e=>{if(e.target===bg)closeSheet()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){closeSheet();closeViewer()}if($('#viewer').classList.contains('on')&&(e.key==='ArrowLeft'||e.key==='ArrowRight'))step(e.key==='ArrowLeft'?-1:1)});
 sh.addEventListener('click',e=>{const b=e.target.closest('.seg button');if(!b)return;b.parentElement.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b))});
@@ -1165,6 +1169,29 @@ async function connectPlatform(platform,btn){
  try{const {url}=await callFn('/start',{platform});location.href=url}
  catch(e){toast(e.message);if(btn)btn.disabled=false}
 }
+// Reconnect pop-up: once per app open, if one of your own accounts has stopped updating.
+// A single failed update doesn't count: the hourly update has to have been failing for 6 hours.
+const alFromConnect=/[?&]connect=/.test(location.search);let alSeen=alFromConnect,alHid=0;
+const alKey=a=>'alSnooze:'+a.id;
+const alSnoozed=a=>{try{return +localStorage.getItem(alKey(a))>Date.now()}catch{return false}};
+const alBroken=()=>accounts.filter(a=>a.creator_id===me?.id&&PLAT[a.platform]&&LIVE_PLAT[a.platform]&&(a.status!=='connected'||(a.last_error&&Date.now()-new Date(a.synced_at||a.created_at||0)>6*36e5))&&!alSnoozed(a));
+const alLogin=a=>a.status!=='connected'||/token|log ?in|logged|sign|auth|session|expired|permission/i.test(a.last_error||'');
+const alName=a=>a.display_name||'@'+(a.handle||'account');
+const alDay=(a,m)=>a.synced_at?new Date(a.synced_at).toLocaleDateString('en-US',{month:m,day:'numeric'}):'';
+const alTile=a=>`<span class="al-k" aria-hidden="true">${esc((alName(a).replace(/^@/,'')[0]||'?').toUpperCase())}${/^https:\/\//.test(a.avatar_url||'')?`<img src="${esc(a.avatar_url)}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">`:''}</span>`;
+function alertCheck(){
+ if(alSeen||!me||!ready||needsOnb()||sheetBusy||document.visibilityState!=='visible'||document.querySelector('#sheetBg.on,#viewer.on,#onb,.tpv')||document.activeElement?.matches?.('input,textarea,select'))return;
+ const L=alBroken();if(!L.length)return;alSeen=true;const a=L[0],one=L.length===1,all=L.every(alLogin),d=alDay(a,'long'),P=PLAT[a.platform];
+ const btn=(x,t)=>`<button class="al-b" data-p="${x.platform}" aria-label="Reconnect ${esc(alName(x))} on ${PLAT[x.platform]}">${t}</button>`;
+ openSheet(`<div class="al">${one?`${alTile(a)}<h2 id="alT" tabindex="-1">${all?`${esc(alName(a))} needs you to log in again`:`${esc(alName(a))} stopped updating`}</h2><p>${all?`${P} signed it out, so new views stopped${d?' on '+d:''}.`:`New ${P} views stopped${d?' on '+d:''}.`} Your old views are safe.</p>${btn(a,'Reconnect '+P)}`
+  :`<h2 id="alT" tabindex="-1" style="margin-top:4px">${L.length} accounts ${all?'need you to log in again':'stopped updating'}</h2><p style="margin-bottom:14px">New views stopped coming in. Your old views are safe.</p>${L.map(x=>`<div class="al-r">${alTile(x)}<span><b>${esc(alName(x))}</b><small>${PLAT[x.platform]}${alDay(x,'short')?', stopped '+alDay(x,'short').replace(' ','\u00a0'):''}</small></span>${btn(x,'Reconnect')}</div>`).join('')}`}<button class="al-l">Remind me tomorrow</button></div>`);
+ const was=document.activeElement,trap=e=>{if(e.key!=='Tab')return;const f=[...sh.querySelectorAll('button:not(:disabled)')],i=f.indexOf(document.activeElement);if(e.shiftKey?i<=0:i===f.length-1){e.preventDefault();f[e.shiftKey?f.length-1:0].focus()}};
+ sh.setAttribute('aria-labelledby','alT');sh.addEventListener('keydown',trap);sheetOff=()=>{sh.removeAttribute('aria-labelledby');sh.removeEventListener('keydown',trap);if(was?.isConnected&&was!==document.body)was.focus({preventScroll:true})};
+ $('#alT').focus({preventScroll:true});
+ sh.querySelectorAll('.al-b').forEach(b=>b.onclick=()=>connectPlatform(b.dataset.p,b));
+ sh.querySelector('.al-l').onclick=()=>{L.forEach(x=>{try{localStorage.setItem(alKey(x),Date.now()+864e5)}catch{}});closeSheet()}}
+// Coming back to an app left in the background for hours counts as opening it again.
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'){alHid=Date.now();return}if(alHid&&Date.now()-alHid>4*36e5&&me&&ready){alSeen=false;setTimeout(alertCheck,2500)}});
 let lastSync=0;
 async function syncMine(force){if(!me||(!force&&Date.now()-lastSync<5*60e3))return;lastSync=Date.now();if(!accounts.some(a=>a.creator_id===me.id&&a.status==='connected'))return;try{await callFn('/sync-me');loadPosts();loadAccounts()}catch{}}
 (()=>{const u=new URL(location.href),c=u.searchParams.get('connect');if(!c)return;u.searchParams.delete('connect');history.replaceState(null,'',u.pathname+u.search+u.hash);
@@ -1543,6 +1570,7 @@ async function start(session){
  me=p;shell();route();
  await Promise.all([loadProfiles(),loadScripts(),loadPnl(),loadUses(),loadAccounts(),loadPosts(),loadNews()]);ready=true;render();syncMine();
  if(needsOnb()||(TEST_COPY&&!sessionStorage.nlSeen&&(sessionStorage.nlSeen=1)))setTimeout(()=>openOnb(false),400);
+ setTimeout(alertCheck,900);
  const t={};const later=(n,f)=>{clearTimeout(t[n]);t[n]=setTimeout(f,250)};
  chan=sb.channel('live').on('postgres_changes',{event:'*',schema:'public',table:'announcements'},()=>later('n',loadNews)).on('postgres_changes',{event:'*',schema:'public',table:'scripts'},()=>later('s',loadScripts)).on('postgres_changes',{event:'*',schema:'public',table:'pnl_entries'},()=>later('p',loadPnl)).on('postgres_changes',{event:'*',schema:'public',table:'profiles'},()=>later('u',loadProfiles)).on('postgres_changes',{event:'*',schema:'public',table:'script_uses'},()=>later('x',loadUses)).on('postgres_changes',{event:'*',schema:'public',table:'posts'},()=>later('o',loadPosts)).on('postgres_changes',{event:'*',schema:'public',table:'social_accounts'},()=>later('a',loadAccounts)).subscribe();
 }
