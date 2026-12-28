@@ -271,7 +271,7 @@ do $$ begin perform cron.unschedule('scripture-sync'); exception when others the
 select cron.schedule('scripture-sync', '7 * * * *', $job$
   select net.http_post(
     url := 'https://djfpfukzxqnpvephoihj.supabase.co/functions/v1/social/sync',
-    headers := '{"Content-Type":"application/json","apikey":"sb_publishable_sDr6r76cxNRETiYbIh1GPw_Lv_kow2h"}'::jsonb,
+    headers := jsonb_build_object('Content-Type', 'application/json', 'apikey', 'sb_publishable_sDr6r76cxNRETiYbIh1GPw_Lv_kow2h', 'x-sync-secret', public.sync_secret()),
     body := '{}'::jsonb)
 $job$);
 
@@ -363,7 +363,7 @@ alter table public.posts add column if not exists match_checked_at timestamptz;
 alter table public.posts add column if not exists suggested_script uuid references public.scripts(id) on delete set null;
 
 -- Every 10 minutes: run the sync endpoint so picture matching keeps moving (accounts themselves still refresh ~hourly)
-select cron.schedule('scripture-match', '*/10 * * * *', $$select net.http_post(url := 'https://djfpfukzxqnpvephoihj.supabase.co/functions/v1/social/sync', headers := '{"Content-Type":"application/json","apikey":"sb_publishable_sDr6r76cxNRETiYbIh1GPw_Lv_kow2h"}'::jsonb, body := '{}'::jsonb)$$);
+select cron.schedule('scripture-match', '*/10 * * * *', $$select net.http_post(url := 'https://djfpfukzxqnpvephoihj.supabase.co/functions/v1/social/sync', headers := jsonb_build_object('Content-Type', 'application/json', 'apikey', 'sb_publishable_sDr6r76cxNRETiYbIh1GPw_Lv_kow2h', 'x-sync-secret', public.sync_secret()), body := '{}'::jsonb)$$);
 
 -- Onboarding: steps editable by admins (app_config), each creator's progress on their profile
 create table if not exists public.app_config (key text primary key, value jsonb not null, updated_at timestamptz not null default now(), updated_by uuid references public.profiles(id) on delete set null);
@@ -417,6 +417,9 @@ begin
   if exists (select 1 from public.profiles) then
     if c = '' or not exists (select 1 from public.invite_codes where code = c and not disabled and (max_uses is null or uses < max_uses)) then
       raise exception 'INVITE_REQUIRED';
+    end if;
+    if not (public.reserve_usage('signup', c, 1, 25, 100)->>'ok')::boolean then -- keep the numbers the same in signup_full
+      raise exception 'SIGNUP_LIMIT';
     end if;
     update public.invite_codes set uses = uses + 1 where code = c;
   end if;
@@ -511,3 +514,5 @@ create policy "news read" on public.announcements for select to authenticated us
 drop policy if exists "news write" on public.announcements;
 create policy "news write" on public.announcements for all to authenticated using (public.is_admin()) with check (public.is_admin());
 do $$ begin alter publication supabase_realtime add table public.announcements; exception when duplicate_object then null; end $$;
+
+-- Daily limits and the sync job's secret: now run supabase/migrations/20261228_usage_limits.sql (sign-ups and syncing need it).

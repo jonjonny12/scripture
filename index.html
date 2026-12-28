@@ -405,7 +405,9 @@ const MON=['January','February','March','April','May','June','July','August','Se
 const MAXB=50*1024*1024,MAXR2=4*1024**3;
 // Videos, and anything over 50 MB, go straight from the phone to Cloudflare R2 with a one-time upload link from the function.
 function putR2(url,f,ty,onp){return new Promise((res,rej)=>{const x=new XMLHttpRequest();x.open('PUT',url);x.setRequestHeader('Content-Type',ty);x.upload.onprogress=e=>e.lengthComputable&&onp(e.loaded/e.total);x.onload=()=>x.status<300?res():rej(new Error('Upload failed ('+x.status+')'));x.onerror=()=>rej(new Error('Upload interrupted. Check your connection.'));x.send(f)})}
-async function bigUpload(f,onp){const ty=f.type||(/\.(jpe?g|png|heic|webp)$/i.test(f.name)?'image/jpeg':'video/mp4');let last;for(let t=0;t<3;t++){try{const {put,key,url}=await callFn('/upload-url',{name:f.name,type:ty,size:f.size});await putR2(put,f,ty,onp);return {key,url}}catch(e){last=e;if(/set up|up to|Only/.test(e.message))break}}throw last}
+async function bigUpload(f,onp){const ty=f.type||(/\.(jpe?g|png|heic|webp)$/i.test(f.name)?'image/jpeg':'video/mp4');let last,u=null,at=0;
+ // Retries use the same link (it lasts an hour), so a bad connection doesn't use up the day's uploads.
+ for(let t=0;t<3;t++){try{if(!u||Date.now()-at>50*6e4){at=Date.now();u=await callFn('/upload-url',{name:f.name,type:ty,size:f.size})}await putR2(u.put,f,ty,onp);return {key:u.key,url:u.url}}catch(e){last=e;if(/\(403\)/.test(e.message))u=null;if(/set up|up to|Only/.test(e.message)||(e.status>=400&&e.status<500))break}}throw last}
 function dropMedia(list){const sbp=list.filter(a=>a.path&&!a.r2).map(a=>a.path),r=list.filter(a=>a.r2).map(a=>a.path);if(sbp.length)sb.storage.from('media').remove(sbp);if(r.length)callFn('/upload-delete',{keys:r}).catch(()=>{})}
 const EMAIL_DOMAIN='users.scripture.app';
 const $=s=>document.querySelector(s);
@@ -467,9 +469,11 @@ function authScreen(mode){
    if(mode==='up'){
     const code=$('#ai').value.trim().toUpperCase();if(!code)throw new Error('You need an invite code to join. Ask whoever sent you the app.');
     const {data:okc}=await sb.rpc('invite_ok',{c:code});if(!okc)throw new Error('That invite code isn’t valid or has been used up.');
+    const full=async()=>{const {data}=await sb.rpc('signup_full',{c:code});if(data)throw new Error(data==='code'?'Too many people joined with this code today. Try again tomorrow.':'Too many people joined today. Try again tomorrow.')};await full();
     const {data:taken}=await sb.rpc('username_taken',{u});if(taken)throw new Error('That username is taken.');
     const dn=$('#an').value.trim()||u;
     const {data,error}=await sb.auth.signUp({email,password:p,options:{data:{username:u,display_name:dn,invite:code}}});
+    if(error&&/database error/i.test(error.message))await full(); // the last spot may have gone while they were typing
     if(error)throw new Error(/database error|invite/i.test(error.message)?'That invite code isn’t valid or has been used up.':error.message);sessionStorage.removeItem('invite');if(!data.session)throw new Error('Account made, but email confirmation is on. Ask the admin to turn off "Confirm email" in Supabase, then sign in.');
    }else{const {error}=await sb.auth.signInWithPassword({email,password:p});if(error)throw new Error('Wrong username or password.')}
   }catch(err){er.textContent=err.message||'Something went wrong.';b.disabled=false;b.textContent=mode==='in'?'Sign in':'Create account'}
@@ -935,7 +939,7 @@ function scriptSheet(s){
    for(let i=0;i<add.length;i++){btn.textContent=`Uploading ${i+1} of ${add.length}…`;const f=add[i].file;
     const ext=((f.name||'').split('.').pop()||'').toLowerCase().replace(/[^a-z0-9]/g,'').slice(0,5)||(add[i].kind==='video'?'mp4':'jpg');
     const meta={kind:add[i].kind,type:f.type||'',name:(f.name||'').slice(0,120),size:f.size};
-    if(f.size>MAXB||f.type.startsWith('video')){const lbl=`Uploading ${i+1} of ${add.length}`;const {key,url}=await bigUpload(f,p=>btn.textContent=`${lbl} · ${Math.round(p*100)}%`);up.push({path:key,url,r2:true,...meta});continue}
+    if(f.size>MAXB||f.type.startsWith('video')){const lbl=`Uploading ${i+1} of ${add.length}`;const {key,url}=add[i].up||(add[i].up=await bigUpload(f,p=>btn.textContent=`${lbl} · ${Math.round(p*100)}%`));up.push({path:key,url,r2:true,...meta});continue}
     const path=`${Date.now()}-${Math.random().toString(36).slice(2,8)}.${ext}`;
     const {error}=await sb.storage.from('media').upload(path,f,{contentType:f.type||undefined,cacheControl:'31536000',upsert:false});if(error)throw error;
     const url=sb.storage.from('media').getPublicUrl(path).data.publicUrl;
@@ -1164,7 +1168,7 @@ function renderSettings(){
 /* ---------- Connections ---------- */
 const FN=CFG.SUPABASE_URL+'/functions/v1/social';
 const LIVE_PLAT={tiktok:true,instagram:true,facebook:true};
-async function callFn(path,body){const {data:{session}}=await sb.auth.getSession();const r=await fetch(FN+path,{method:'POST',headers:{'Content-Type':'application/json',apikey:CFG.SUPABASE_KEY,Authorization:'Bearer '+(session?.access_token||'')},body:JSON.stringify(body||{})});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||'Something went wrong');return j}
+async function callFn(path,body){const {data:{session}}=await sb.auth.getSession();const r=await fetch(FN+path,{method:'POST',headers:{'Content-Type':'application/json',apikey:CFG.SUPABASE_KEY,Authorization:'Bearer '+(session?.access_token||'')},body:JSON.stringify(body||{})});const j=await r.json().catch(()=>({}));if(!r.ok)throw Object.assign(new Error(j.error||'Something went wrong'),{status:r.status});return j}
 async function connectPlatform(platform,btn){
  if(TEST_COPY)return toast('Connecting is off in the test copy');
  if(!LIVE_PLAT[platform])return toast(PLAT[platform]+' connections are coming next');

@@ -4,7 +4,7 @@
 //   GET  /tiktok-callback ?code&state            (TikTok redirects here after login)
 //   GET  /meta-callback   ?code&state            (Facebook/Instagram login redirects here)
 //   POST /sync-me                                (signed-in user; refresh their own accounts)
-//   POST /sync                                   (hourly job; refreshes every account)
+//   POST /sync                                   (scheduled jobs only, with the x-sync-secret header; refreshes every account)
 //   POST /autolink                               (signed-in user; link videos to scripts by caption)
 //   POST /upload-url      { name, type, size } -> { put, url, key }  (signed-in user; big videos go straight to Cloudflare R2)
 //   POST /transcribe      (body: 16 kHz WAV) -> { text }               (signed-in user; speech-to-text via Groq Whisper)
@@ -60,6 +60,63 @@ async function userFrom(req: Request) {
   const c = createClient(SUPABASE_URL, ANON_KEY || SERVICE_KEY, { global: { headers: { Authorization: auth } }, auth: { persistSession: false } });
   const { data } = await c.auth.getUser(auth.slice(7));
   return data.user ?? null;
+}
+
+/* ---------------- Daily limits ---------------- */
+// Counted in the database (reserve_usage), so many requests at once can't slip past. Days are UTC.
+const LIMITS = {
+  avatar: { person: 5, app: 50 },
+  avatar_try: { person: 20, app: null },        // tries, including ones that failed and were given back
+  transcribe: { person: 40, app: 300 },
+  upload_files: { person: 30, app: null },
+  upload_bytes: { person: 20 * 1024 ** 3, app: null },
+};
+type Kind = keyof typeof LIMITS;
+type Reserved = { ok: true; left: number; day: string } | { ok: false; hit: "person" | "app" };
+// null means the limiter itself didn't answer: callers must refuse, never carry on.
+async function reserve(kind: Kind, who: string, amount = 1): Promise<Reserved | null> {
+  try {
+    const { data, error } = await admin.rpc("reserve_usage", { p_kind: kind, p_who: who, p_amount: amount, p_person_max: LIMITS[kind].person, p_app_max: LIMITS[kind].app });
+    if (error || typeof data?.ok !== "boolean") { console.error("reserve", kind, error?.message); return null; }
+    return data as Reserved;
+  } catch (e) { console.error("reserve", kind, String(e)); return null; }
+}
+async function refund(kind: Kind, who: string, day: string, amount = 1) {
+  try {
+    const { error } = await admin.rpc("refund_usage", { p_kind: kind, p_who: who, p_amount: amount, p_day: day });
+    if (error) console.error("refund", kind, error.message);
+  } catch (e) { console.error("refund", kind, String(e)); }
+}
+// true: go ahead. false: did it less than `seconds` ago. null: couldn't tell.
+async function cooldown(kind: string, who: string, seconds: number): Promise<boolean | null> {
+  try {
+    const { data, error } = await admin.rpc("claim_cooldown", { p_kind: kind, p_who: who, p_seconds: seconds });
+    return error || typeof data !== "boolean" ? null : data;
+  } catch { return null; }
+}
+const limiterDown = () => json({ error: "Something went wrong on our side. Try again in a few minutes." }, 503);
+
+// Reads the request body, or null if it's bigger than max (without reading a body that says it's too big).
+async function readCapped(req: Request, max: number): Promise<Uint8Array<ArrayBuffer> | null> {
+  if (Number(req.headers.get("content-length") ?? 0) > max) return null;
+  if (!req.body) return new Uint8Array(0);
+  const parts: Uint8Array[] = []; let n = 0;
+  for await (const c of req.body) { n += c.length; if (n > max) return null; parts.push(c); }
+  const out = new Uint8Array(n); let at = 0;
+  for (const c of parts) { out.set(c, at); at += c.length; }
+  return out;
+}
+
+// The scheduled jobs send a secret that only the database and this function can read.
+async function syncAllowed(req: Request): Promise<Response | null> {
+  const given = req.headers.get("x-sync-secret") ?? "";
+  if (!/^[0-9a-f]{64}$/.test(given)) return json({ error: "Not allowed" }, 401);
+  const { data, error } = await admin.rpc("sync_secret");
+  if (error || typeof data !== "string" || data.length !== 64) { console.error("sync_secret", error?.message ?? "missing"); return json({ error: "Not available" }, 503); }
+  const enc = new TextEncoder(), a = enc.encode(given), b = enc.encode(data);
+  let diff = a.length ^ b.length;
+  for (let i = 0; i < 64; i++) diff |= a[i] ^ b[i]; // always looks at every character, so timing gives nothing away
+  return diff === 0 ? null : json({ error: "Not allowed" }, 401);
 }
 
 // Which category a caption belongs to: #kalshi, #fomo, #ww3 / #war (political), #lifestyle or #usqr
@@ -328,7 +385,6 @@ async function autoLink() {
 
 /* ---------------- Pro profile pictures (OpenAI image edit) ---------------- */
 // The selfie is sent to OpenAI only to make the picture; it isn't stored. The result goes in the avatars bucket.
-const AVATAR_DAILY = 5;
 const AVATAR_MODELS = [Deno.env.get("OPENAI_IMAGE_MODEL"), "gpt-image-2.5-sunburst", "gpt-image-2", "gpt-image-1.5"].filter(Boolean) as string[];
 const KEEP = " It must clearly be the same person: keep their face, facial features, skin tone, hair, eye colour and age exactly as in the photo. Head-and-shoulders framing, looking toward the camera with a natural, confident expression. Photorealistic, like a real photo taken on a full-frame camera with shallow depth of field. No text, no logos, no watermarks.";
 const AVATAR_STYLES: Record<string, string> = {
@@ -422,6 +478,10 @@ async function vision(imageUrl: string, prompt: string): Promise<string | null> 
     return null;                                                        // e.g. the image URL expired
   }
   return null;
+}
+// When a signed-in person sets it off: once every 2 minutes each, and not at all if we can't check. The job catches up anyway.
+async function autoLinkPoliticalFor(userId: string) {
+  return (await cooldown("pictures", userId, 120)) ? await autoLinkPolitical() : 0;
 }
 async function autoLinkPolitical() {
   if ((Deno.env.get("POLITICAL_AUTOLINK") ?? "on") === "off" || !Deno.env.get("GROQ_API_KEY")) return 0;
@@ -595,8 +655,9 @@ Deno.serve(async (req) => {
     if (path === "/sync-me" && req.method === "POST") {
       const user = await userFrom(req);
       if (!user) return json({ error: "Sign in again" }, 401);
+      if ((await cooldown("sync_me", user.id, 120)) === false) return json({ result: {}, linked: 0 }); // just did it
       const result = await syncAccounts({ creator_id: user.id }, 10);
-      return json({ result, linked: (await autoLink().catch(() => 0)) + (await autoLinkPolitical().catch(() => 0)) });
+      return json({ result, linked: (await autoLink().catch(() => 0)) + (await autoLinkPoliticalFor(user.id).catch(() => 0)) });
     }
 
     if (path === "/upload-url" && req.method === "POST") {
@@ -606,12 +667,23 @@ Deno.serve(async (req) => {
       if (!c) return json({ error: "Large uploads aren't set up yet" }, 500);
       const { name = "", type = "", size = 0 } = await req.json().catch(() => ({}));
       if (!/^(video|image)\//.test(type)) return json({ error: "Only photos and videos" }, 400);
-      if (!(size > 0) || size > R2_MAX) return json({ error: "Files can be up to 4 GB" }, 400);
+      if (!Number.isSafeInteger(size) || size <= 0 || size > R2_MAX) return json({ error: "Files can be up to 4 GB" }, 400);
+      // "up to" in these messages also tells older open copies of the app not to retry
+      const bytes = await reserve("upload_bytes", user.id, size);
+      if (!bytes) return limiterDown();
+      if (!bytes.ok) return json({ error: "You can upload up to 20 GB a day. Try again tomorrow." }, 429);
+      const files = await reserve("upload_files", user.id);
+      if (!files?.ok) {
+        await refund("upload_bytes", user.id, bytes.day, size);
+        return files ? json({ error: `You can upload up to ${LIMITS.upload_files.person} files a day. Try again tomorrow.` }, 429) : limiterDown();
+      }
       const ext = (String(name).split(".").pop() || "").toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 5) || (type.startsWith("video") ? "mp4" : "jpg");
       const key = `${user.id}/${Date.now()}-${crypto.randomUUID().slice(0, 8)}.${ext}`;
       const u = new URL(r2Obj(key));
       u.searchParams.set("X-Amz-Expires", "3600");
-      const signed = await c.sign(new Request(u, { method: "PUT", headers: { "Content-Type": type } }), { aws: { signQuery: true } });
+      // Content-Length is part of the signature, so the link only takes a file of exactly the size that was counted.
+      // (Browsers always send it themselves. aws4fetch leaves it out unless allHeaders is on.)
+      const signed = await c.sign(u.toString(), { method: "PUT", headers: { "Content-Length": String(size) }, aws: { signQuery: true, allHeaders: true } });
       return json({ put: signed.url, key, url: `${R2_PUBLIC}/${key}` });
     }
 
@@ -620,9 +692,12 @@ Deno.serve(async (req) => {
       if (!user) return json({ error: "Sign in again" }, 401);
       const key = Deno.env.get("GROQ_API_KEY");
       if (!key) return json({ error: "Transcription isn't set up yet", setup: true }, 500);
-      const audio = await req.arrayBuffer();
+      const audio = await readCapped(req, 25 * 1024 * 1024);
+      if (!audio) return json({ error: "Keep it under about 12 minutes" }, 413);
       if (audio.byteLength < 1000) return json({ error: "No audio" }, 400);
-      if (audio.byteLength > 25 * 1024 * 1024) return json({ error: "Keep it under about 12 minutes" }, 400);
+      const got = await reserve("transcribe", user.id);
+      if (!got) return limiterDown();
+      if (!got.ok) return json({ error: got.hit === "person" ? `You can transcribe ${LIMITS.transcribe.person} videos a day. Try again tomorrow.` : "Scripture has transcribed all it can today. Try again tomorrow." }, 429);
       const fd = new FormData();
       const isM4a = /mp4|m4a/.test(req.headers.get("content-type") ?? "");
       fd.append("file", new Blob([audio], { type: isM4a ? "audio/mp4" : "audio/wav" }), isM4a ? "audio.m4a" : "audio.wav");
@@ -631,9 +706,13 @@ Deno.serve(async (req) => {
       fd.append("response_format", "verbose_json");
       fd.append("temperature", "0");
       fd.append("prompt", "Kalshi, FOMO, prediction markets, Polymarket, odds.");
-      const r = await fetch("https://api.groq.com/openai/v1/audio/transcriptions", { method: "POST", headers: { Authorization: `Bearer ${key}` }, body: fd });
-      const j = await r.json().catch(() => ({}));
-      if (!r.ok) return json({ error: r.status === 429 ? "Too many transcriptions right now. Try again in a minute." : "Transcription failed: " + (j?.error?.message ?? r.status) }, 502);
+      const r = await fetch("https://api.groq.com/openai/v1/audio/transcriptions", { method: "POST", headers: { Authorization: `Bearer ${key}` }, body: fd }).catch((e) => { console.error("transcribe", String(e)); return null; });
+      const j = await r?.json().catch(() => ({}));
+      if (!r?.ok) {
+        await refund("transcribe", user.id, got.day);
+        if (r) console.error("transcribe", r.status, String(j?.error?.message ?? "").slice(0, 200));
+        return json({ error: r?.status === 429 ? "Too many transcriptions right now. Try again in a minute." : "Something went wrong with that one. Try again." }, 502);
+      }
       return json({ text: String(j.text ?? "").trim(), segments: (j.segments ?? []).map((g: any) => ({ s: +g.start, e: +g.end, t: String(g.text ?? "").trim() })) });
     }
 
@@ -671,16 +750,26 @@ Deno.serve(async (req) => {
       if (!user) return json({ error: "Sign in again" }, 401);
       const key = Deno.env.get("OPENAI_API_KEY");
       if (!key) return json({ error: "Profile pictures aren't set up yet" }, 500);
-      const { image = "", style = "podcast_suit", me: isMe = false } = await req.json().catch(() => ({}));
+      const raw = await readCapped(req, 9_000_000);
+      if (!raw) return json({ error: "That photo is too big. Try a smaller one." }, 413);
+      let body: any = null; try { body = JSON.parse(new TextDecoder().decode(raw)); } catch { /* handled below */ }
+      const { image = "", style = "podcast_suit", me: isMe = false } = body ?? {};
       if (!isMe) return json({ error: "Only use a photo of yourself" }, 400);
       const m = String(image).match(/^data:(image\/(?:jpeg|png|webp));base64,(.+)$/);
       if (!m || m[2].length > 8_000_000) return json({ error: "Pick a photo of your face" }, 400);
-      const since = new Date(Date.now() - 864e5).toISOString();
-      const { count } = await admin.from("avatar_gens").select("id", { count: "exact", head: true }).eq("creator_id", user.id).gte("created_at", since);
-      if ((count ?? 0) >= AVATAR_DAILY) return json({ error: `You can make ${AVATAR_DAILY} pictures a day. Try again tomorrow.` }, 429);
       const prompt = AVATAR_STYLES[style] ?? AVATAR_STYLES.podcast_suit;
-      const bytes = Uint8Array.from(atob(m[2]), (c) => c.charCodeAt(0));
-      let out: string | null = null, lastErr = "";
+      let bytes: Uint8Array<ArrayBuffer>;
+      try { bytes = Uint8Array.from(atob(m[2]), (c) => c.charCodeAt(0)); } catch { return json({ error: "Pick a photo of your face" }, 400); }
+      // Take one from today's allowance before calling OpenAI. It's given back below if no picture was made.
+      const got = await reserve("avatar", user.id);
+      if (!got) return limiterDown();
+      if (!got.ok) return json({ error: got.hit === "person" ? `You can make ${LIMITS.avatar.person} pictures a day. Try again tomorrow.` : "Scripture has made all the pictures it can today. Try again tomorrow." }, 429);
+      const tries = await reserve("avatar_try", user.id);
+      if (!tries?.ok) {
+        await refund("avatar", user.id, got.day);
+        return tries ? json({ error: "That's a lot of tries for one day. Try again tomorrow." }, 429) : limiterDown();
+      }
+      let out: string | null = null, lastErr = "", paid = false;
       for (const model of AVATAR_MODELS) {
         for (const fidelity of [true, false]) {
           const fd = new FormData();
@@ -690,9 +779,10 @@ Deno.serve(async (req) => {
           fd.append("size", "1024x1024");
           fd.append("quality", "medium");
           if (fidelity) fd.append("input_fidelity", "high");
-          const r = await fetch("https://api.openai.com/v1/images/edits", { method: "POST", headers: { Authorization: `Bearer ${key}` }, body: fd });
+          const r = await fetch("https://api.openai.com/v1/images/edits", { method: "POST", headers: { Authorization: `Bearer ${key}` }, body: fd }).catch((e) => { console.error("avatar", String(e)); return null; });
+          if (!r) { lastErr = "no answer"; break; }
           const j = await r.json().catch(() => ({}));
-          if (r.ok && j?.data?.[0]?.b64_json) { out = j.data[0].b64_json; break; }
+          if (r.ok) { paid = true; out = j?.data?.[0]?.b64_json ?? null; if (!out) lastErr = "empty answer"; break; } // OpenAI did the work, so it counts
           lastErr = String(j?.error?.message ?? r.status);
           if (/input_fidelity/i.test(lastErr) && fidelity) continue;       // this model doesn't take that option: retry without it
           break;
@@ -700,13 +790,14 @@ Deno.serve(async (req) => {
         if (out) break;
         if (!/model|not found|does not exist|access/i.test(lastErr)) break; // a real error (safety, billing): don't try other models
       }
+      if (!out && !paid) await refund("avatar", user.id, got.day);
       if (!out) return json({ error: /safety|policy|moderation/i.test(lastErr) ? "That photo couldn't be used. Try a clear, normal selfie." : /billing|quota|credit/i.test(lastErr) ? "The picture service is out of credit. Tell the admin." : "Couldn't make the picture. Try again." , detail: lastErr.slice(0, 200) }, 502);
       const path = `${user.id}/pro-${Date.now()}.png`;
       const png = Uint8Array.from(atob(out), (c) => c.charCodeAt(0));
       const up = await admin.storage.from("avatars").upload(path, png, { contentType: "image/png", upsert: false });
       if (up.error) return json({ error: "Couldn't save the picture" }, 500);
       await admin.from("avatar_gens").insert({ creator_id: user.id, path });
-      return json({ url: admin.storage.from("avatars").getPublicUrl(path).data.publicUrl, left: AVATAR_DAILY - (count ?? 0) - 1 });
+      return json({ url: admin.storage.from("avatars").getPublicUrl(path).data.publicUrl, left: got.left });
     }
 
     if (path === "/add-videos" && req.method === "POST") {
@@ -756,11 +847,13 @@ Deno.serve(async (req) => {
     if (path === "/autolink" && req.method === "POST") {
       const user = await userFrom(req);
       if (!user) return json({ error: "Sign in again" }, 401);
-      const a = await autoLink(); visionLog.length = 0; const b = await autoLinkPolitical().catch((e) => { visionLog.push(String(e)); return 0; });
+      const a = await autoLink(); visionLog.length = 0; const b = await autoLinkPoliticalFor(user.id).catch((e) => { visionLog.push(String(e)); return 0; });
       return json({ linked: a + b, political: b, notes: visionLog.slice(0, 20) });
     }
 
     if (path === "/sync") {
+      const no = await syncAllowed(req);
+      if (no) return no;
       const result = await syncAccounts({}, 45);
       const a = await autoLink().catch(() => 0);
       // Picture matching is slow (paced for the free AI tier), so it keeps running after we reply.
