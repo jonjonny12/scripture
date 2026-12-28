@@ -418,7 +418,7 @@ begin
     if c = '' or not exists (select 1 from public.invite_codes where code = c and not disabled and (max_uses is null or uses < max_uses)) then
       raise exception 'INVITE_REQUIRED';
     end if;
-    if not (public.reserve_usage('signup', c, 1, 25, 100)->>'ok')::boolean then -- keep the numbers the same in signup_full
+    if not (public.reserve_usage('signup', c, 1, 50, 100)->>'ok')::boolean then -- keep the numbers the same in signup_full
       raise exception 'SIGNUP_LIMIT';
     end if;
     update public.invite_codes set uses = uses + 1 where code = c;

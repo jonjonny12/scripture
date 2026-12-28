@@ -107,6 +107,15 @@ async function readCapped(req: Request, max: number): Promise<Uint8Array<ArrayBu
   return out;
 }
 
+// Transcribing is billed by length. Plain 16 kHz sound of an allowed size is always short, but a small compressed
+// file can hold hours, so those hold more of the day's allowance until we know how long they were.
+function transcribeUnits(a: Uint8Array): number {
+  const v = new DataView(a.buffer, a.byteOffset, a.byteLength), tag = (at: number) => String.fromCharCode(...a.subarray(at, at + 4));
+  const plain = a.length >= 44 && tag(0) === "RIFF" && tag(8) === "WAVE" && tag(12) === "fmt " &&
+    v.getUint16(20, true) === 1 && v.getUint16(22, true) === 1 && v.getUint32(24, true) === 16000 && v.getUint16(34, true) === 16;
+  return plain ? 1 : Math.max(1, Math.ceil(a.length / (2 * 1024 * 1024)));
+}
+
 // The scheduled jobs send a secret that only the database and this function can read.
 async function syncAllowed(req: Request): Promise<Response | null> {
   const given = req.headers.get("x-sync-secret") ?? "";
@@ -695,7 +704,8 @@ Deno.serve(async (req) => {
       const audio = await readCapped(req, 25 * 1024 * 1024);
       if (!audio) return json({ error: "Keep it under about 12 minutes" }, 413);
       if (audio.byteLength < 1000) return json({ error: "No audio" }, 400);
-      const got = await reserve("transcribe", user.id);
+      const units = transcribeUnits(audio);
+      const got = await reserve("transcribe", user.id, units);
       if (!got) return limiterDown();
       if (!got.ok) return json({ error: got.hit === "person" ? `You can transcribe ${LIMITS.transcribe.person} videos a day. Try again tomorrow.` : "Scripture has transcribed all it can today. Try again tomorrow." }, 429);
       const fd = new FormData();
@@ -709,10 +719,13 @@ Deno.serve(async (req) => {
       const r = await fetch("https://api.groq.com/openai/v1/audio/transcriptions", { method: "POST", headers: { Authorization: `Bearer ${key}` }, body: fd }).catch((e) => { console.error("transcribe", String(e)); return null; });
       const j = await r?.json().catch(() => ({}));
       if (!r?.ok) {
-        await refund("transcribe", user.id, got.day);
+        await refund("transcribe", user.id, got.day, units);
         if (r) console.error("transcribe", r.status, String(j?.error?.message ?? "").slice(0, 200));
         return json({ error: r?.status === 429 ? "Too many transcriptions right now. Try again in a minute." : "Something went wrong with that one. Try again." }, 502);
       }
+      const secs = Number(j?.duration); // each started 20 minutes counts as one; keep the whole amount if we weren't told
+      const used = secs > 0 ? Math.min(units, Math.ceil(secs / 1200)) : units;
+      if (used < units) await refund("transcribe", user.id, got.day, units - used);
       return json({ text: String(j.text ?? "").trim(), segments: (j.segments ?? []).map((g: any) => ({ s: +g.start, e: +g.end, t: String(g.text ?? "").trim() })) });
     }
 

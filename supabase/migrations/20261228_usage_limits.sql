@@ -84,7 +84,7 @@ select 'signup', (now() at time zone 'utc')::date, coalesce(p.invited_with, ''),
   group by grouping sets ((p.invited_with), ()) having count(*) > 0
 on conflict do nothing;
 
-/* ---------- Sign-ups: 25 a day per invite code, 100 a day in all. Same as before otherwise. ---------- */
+/* ---------- Sign-ups: 50 a day per invite code, 100 a day in all. Same as before otherwise. ---------- */
 -- The count is part of the sign-up itself: if the sign-up fails for any reason, it isn't counted.
 create or replace function public.handle_new_user() returns trigger
 language plpgsql security definer set search_path = public as $$
@@ -94,7 +94,7 @@ begin
     if c = '' or not exists (select 1 from public.invite_codes where code = c and not disabled and (max_uses is null or uses < max_uses)) then
       raise exception 'INVITE_REQUIRED';
     end if;
-    if not (public.reserve_usage('signup', c, 1, 25, 100)->>'ok')::boolean then -- keep the numbers the same in signup_full
+    if not (public.reserve_usage('signup', c, 1, 50, 100)->>'ok')::boolean then -- keep the numbers the same in signup_full
       raise exception 'SIGNUP_LIMIT';
     end if;
     update public.invite_codes set uses = uses + 1 where code = c;
@@ -120,12 +120,35 @@ create or replace function public.signup_full(c text) returns text
 language sql stable security definer set search_path = '' as $$
   select case
     when not public.invite_ok(c) then null
-    when exists (select 1 from public.usage_daily where kind = 'signup' and day = (now() at time zone 'utc')::date and who = upper(trim(c)) and used >= 25) then 'code'
+    when exists (select 1 from public.usage_daily where kind = 'signup' and day = (now() at time zone 'utc')::date and who = upper(trim(c)) and used >= 50) then 'code'
     when exists (select 1 from public.usage_daily where kind = 'signup' and day = (now() at time zone 'utc')::date and who = '' and used >= 100) then 'app'
   end;
 $$;
 revoke all on function public.signup_full(text) from public, authenticated;
 grant execute on function public.signup_full(text) to anon;
+
+/* ---------- Files sent straight to Supabase Storage: 60 a day in "media" and 20 in "avatars" per person ---------- */
+-- Runs inside Storage's own save, so an upload that is refused or fails is undone along with its count.
+-- Deleting a file doesn't give the upload back. Files saved by our own functions have no owner and aren't counted.
+insert into public.usage_daily (kind, day, who, used)
+select o.bucket_id || '_files', (now() at time zone 'utc')::date, coalesce(o.owner_id, ''), count(*)
+  from storage.objects o where o.bucket_id in ('media', 'avatars') and o.owner_id <> '' and o.created_at >= date_trunc('day', now() at time zone 'utc') at time zone 'utc'
+  group by grouping sets ((o.bucket_id, o.owner_id), (o.bucket_id))
+on conflict do nothing;
+create or replace function public.limit_storage_uploads() returns trigger
+language plpgsql security definer set search_path = '' as $$
+declare most int := case new.bucket_id when 'media' then 60 else 20 end;
+begin
+  if not (public.reserve_usage(new.bucket_id || '_files', new.owner_id, 1, most)->>'ok')::boolean then
+    raise exception 'You can upload up to % files a day here. Try again tomorrow.', most using errcode = '42501'; -- Storage passes this message on
+  end if;
+  return null;
+end $$;
+revoke all on function public.limit_storage_uploads() from public, anon, authenticated;
+-- To switch it off: drop trigger scripture_limit_uploads on storage.objects;
+create or replace trigger scripture_limit_uploads after insert on storage.objects
+  for each row when (new.bucket_id in ('media', 'avatars') and new.owner_id <> '')
+  execute function public.limit_storage_uploads();
 
 /* ---------- The sync job's secret: made here, kept in Vault, never shown ---------- */
 do $$ begin
