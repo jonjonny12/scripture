@@ -949,7 +949,7 @@ function scriptSheet(s){
     dropMedia((s.media||[]).filter(a=>!keep.includes(a)))}
    else{// Safety net: if this exact script was already saved in the last 10 minutes, don't add it again.
     const {data:dup}=await sb.from('scripts').select('id').eq('created_by',me.id).eq('cat',cat).eq('title',title).eq('body',body).gte('created_at',new Date(Date.now()-6e5).toISOString()).limit(1);
-    if(!dup?.length){const {error}=await sb.from('scripts').insert({title,body,cat,media});if(error)throw error}callFn('/autolink').then(r=>{if(r?.linked){toast(`Linked ${r.linked} video${r.linked>1?'s':''} to scripts`);loadPosts()}}).catch(()=>{})}
+    if(!dup?.length){const {error}=await sb.from('scripts').insert({title,body,cat,media});if(error)throw error}}
    sheetBusy=false;closeSheet(true);toast(s?'Saved':'Added to '+CATS[cat]);await loadScripts();if(cat!==view)location.hash=cat;
   }catch(err){sheetBusy=false;if(cb)cb.disabled=false;$('#se').textContent='Couldn’t save. '+(err?.message||'Try again.');btn.disabled=false;btn.textContent='Try again'}
  };
@@ -1282,7 +1282,7 @@ function postSheet(po){
  if(!po)return;
  const cur=po.script_id&&scripts.find(s=>s.id===po.script_id);
  const isPol=(po.category||pv.cat)==='political';
- const sug=cur||po.link_source==='manual'?null:isPol?(scripts.find(x=>x.id===po.suggested_script)||null):suggestScript(po.caption,po.category||pv.cat);
+ const sug=null; // no guesses: scripts are only linked by hand
  openSheet(`<h2>${cur?'Linked script':'Which script was this?'}</h2>${cur?`<button class="btn full" id="gos" style="margin-bottom:12px">Open “${esc(cur.title||'Untitled')}” ›</button>`:''}<form id="pf2">
  <div style="display:flex;gap:12px;align-items:center;margin-bottom:6px">${/^https:\/\//.test(po.cover_url||'')?`<img src="${esc(po.cover_url)}" alt="" referrerpolicy="no-referrer" style="width:64px;aspect-ratio:9/16;object-fit:cover;border-radius:10px;flex:none">`:''}<div style="min-width:0"><div style="font-size:14px;color:#d6d6de;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden">${esc(po.caption||'No caption')}</div><div class="hint">${PLAT[po.platform]} · ▶ ${fmtN(vOf(po))} views${/^https:\/\//.test(po.url||'')?` · <a href="${esc(po.url)}" target="_blank" rel="noopener" style="color:#fff">Open ↗</a>`:''}</div></div></div>
  <span class="lab">Category</span>${seg('mc',Object.entries(PCATS),po.category||pv.cat)}
