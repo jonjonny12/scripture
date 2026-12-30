@@ -344,7 +344,7 @@ async function syncAccounts(filter: { creator_id?: string }, minAgeMin: number) 
 /* ---------------- Auto-link videos to scripts ---------------- */
 // Compares a video's caption with each script's title (and opening lines) in the same category.
 // Distinctive words (names, topics) count more than words many scripts share.
-const STOP = new Set("a an the to in on at of and or for is are was were be been this that these those it its just i im my me we our you your he she they them his her their with from by as so but not no yes do did does have has had will would can could should about into out up over what who how why when where all any some more most very really look watch saying says say said".split(" "));
+const STOP = new Set("a an the to in on at of and or for is are was were be been this that these those it its just i im my me we our you your he she they him his her their with from by as so but not no yes do did does done have has had will would can could should about into out up over what who how why when where all any some more most very really look watch saying says say said".split(" "));
 const toks = (t: string) => (t || "").toLowerCase().replace(/#[\w]+/g, " ").replace(/https?:\S+/g, " ").replace(/\$?\d[\d,.]*\s*k\b/g, " numk ")
   .replace(/[^a-z0-9\s]/g, " ").split(/\s+/).filter((w) => w && w.length > 1 && !STOP.has(w)).map((w) => w.replace(/(ing|ed|es|s)$/, "") || w);
 type Scr = { id: string; cat: string; title: string | null; body: string | null };
