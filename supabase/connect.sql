@@ -45,6 +45,6 @@ do $$ begin perform cron.unschedule('scripture-sync'); exception when others the
 select cron.schedule('scripture-sync', '7 * * * *', $job$
   select net.http_post(
     url := 'https://djfpfukzxqnpvephoihj.supabase.co/functions/v1/social/sync',
-    headers := '{"Content-Type":"application/json","apikey":"sb_publishable_sDr6r76cxNRETiYbIh1GPw_Lv_kow2h"}'::jsonb,
+    headers := jsonb_build_object('Content-Type', 'application/json', 'apikey', 'sb_publishable_sDr6r76cxNRETiYbIh1GPw_Lv_kow2h', 'x-sync-secret', public.sync_secret()),
     body := '{}'::jsonb)
 $job$);
